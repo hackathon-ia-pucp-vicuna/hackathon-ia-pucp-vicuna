@@ -5,7 +5,7 @@ predecir() con ensamble de miembros declarado en models/modelo.json (T49 · HU-0
   falta uno, si su SHA-256 no coincide o si las estadísticas no coinciden con la normalización de referencia.
 - La salida es la media de los miembros, cada uno con la HR recortada a 0–100 (1 y 5 miembros sintéticos,
   en las dos variantes).
-- Con la data oficial: los 30 pesos del envío del producto (mezcla de 30, público 0.50332) reproducen, con predecir(), la muestra fija del CSV
+- Con la data oficial: los 45 pesos del envío del producto (mezcla de 8 grupos, público 0.50506) reproducen, con predecir(), la muestra fija del CSV
   enviado (2,400 filas, 24 horas de test) y se mide el tiempo de 24 horas en CPU.
 
 Se ejecuta con:  pytest -q -s tests/test_predecir_ensamble.py
@@ -29,9 +29,10 @@ import predict  # noqa: E402
 from test_paridad import CFG_RESIDUO, celda_red_residuo, entrada_tipica, escribir_manifiesto, preparar_modelo  # noqa: E402
 
 DATA = RAIZ / "data"
-MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla30_muestra.json"
+MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla40_muestra.json"
 TOLERANCIA = 1e-5
-TOLERANCIA_ENVIO = 1e-3          # la GPU no es determinista y el CSV está redondeado a 3 decimales
+TOLERANCIA_ENVIO = 0.002         # criterio de T50. El CSV tiene doble redondeo a 3 decimales y en la red con
+                                 # atención la GPU de Kaggle difiere de la CPU hasta 0.007 (RH) antes de promediar
 
 
 @pytest.fixture(autouse=True)
@@ -90,9 +91,55 @@ def test_la_salida_es_la_media_de_los_miembros_con_hr_recortada(tmp_path, monkey
     assert dif < TOLERANCIA
 
 
+def reescribir(cambio):
+    m = json.loads(predict.RUTA_MANIFIESTO.read_text(encoding="utf-8"))
+    cambio(m)
+    predict.RUTA_MANIFIESTO.write_text(json.dumps(m), encoding="utf-8")
+    predict._cargar.cache_clear()
+
+
+def test_la_media_es_por_variable_con_miembros_especialistas(tmp_path, monkeypatch):
+    preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 3)
+    Xw, h = entrada_tipica(4), np.arange(4)
+    completo = json.loads(predict.RUTA_MANIFIESTO.read_text(encoding="utf-8"))
+    solas = []
+    for x in completo["miembros"]:                       # la salida de cada miembro por separado
+        reescribir(lambda m: m.update(miembros=[x]))
+        solas.append(predict.predecir(Xw, h))
+
+    def especialistas(m):                                # m0 las cuatro, m1 solo RH y T, m2 solo U y V
+        m.update(completo)
+        m["configuraciones"] = {"c": CFG_RESIDUO, "rt": {**CFG_RESIDUO, "vars": [0, 1]},
+                                "uv": {**CFG_RESIDUO, "vars": [2, 3]}}
+        for x, nombre in zip(m["miembros"], ("c", "rt", "uv")):
+            x["configuracion"] = nombre
+
+    reescribir(especialistas)
+    Y = predict.predecir(Xw, h)
+    esperado = np.concatenate([(solas[0][..., :2] + solas[1][..., :2]) / 2,
+                               (solas[0][..., 2:] + solas[2][..., 2:]) / 2], -1)
+    assert np.abs(Y - esperado).max() < 1e-4
+    assert np.abs(solas[1][..., :2] - solas[2][..., :2]).max() > 1e-2   # los miembros dan salidas distintas
+
+
+def test_variable_sin_miembros_da_error_claro(tmp_path, monkeypatch):
+    preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 1)
+    reescribir(lambda m: m["configuraciones"]["c"].update(vars=[0, 1]))
+    with pytest.raises(predict.ModeloNoDisponible, match="predice: U, V"):
+        predict.predecir(entrada_tipica(1), [0])
+
+
+@pytest.mark.parametrize("mal", [[], [4], [0, 0], "RH", [0.0]])
+def test_vars_invalido_da_error_claro(tmp_path, monkeypatch, mal):
+    preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 1)
+    reescribir(lambda m: m["configuraciones"]["c"].update(vars=mal))
+    with pytest.raises(predict.ModeloNoDisponible, match="vars"):
+        predict.predecir(entrada_tipica(1), [0])
+
+
 def test_carga_exactamente_los_miembros_del_manifiesto(tmp_path, monkeypatch):
     preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 5)
-    _, variante, modelos, _ = predict._cargar()
+    _, variante, modelos, _, _ = predict._cargar()
     assert variante == "residuo_crudo_profundo" and len(modelos) == 5
 
 
@@ -182,8 +229,8 @@ def test_predecir_reproduce_la_muestra_del_envio(tmp_path, monkeypatch):
     from ventanas import armar_ventanas
 
     m = predict.leer_manifiesto()
-    assert m["envio"]["publico"] == 0.50332
-    # La carpeta temporal hace de models/: el manifiesto real sin cambios, copia de los 30 pesos y
+    assert m["envio"]["publico"] == 0.50506
+    # La carpeta temporal hace de models/: el manifiesto real sin cambios, copia de los 45 pesos y
     # estadísticas generadas con --ensamble (su clim también se comprueba, con clim_media)
     assert len(m["normalizacion"].get("clim_media", [])) == 4
     shutil.copytree(RAIZ / "models" / "ensamble", tmp_path / "ensamble")
