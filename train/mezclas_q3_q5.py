@@ -1,15 +1,18 @@
 """
-Evaluación de las pruebas Q5 (pesos por variable) y Q3 (pesos de muestra) frente a la mezcla de 30 (T20). Solo NumPy.
+Evaluación de las pruebas Q5 (pesos por variable), Q3 (pesos de muestra) y t09k frente a la mezcla de 30 (T20). Solo NumPy.
 
 Reglas fijadas antes de ver resultados (28 nov):
 - Q5: por variable, pesos no negativos que suman 1 sobre los 6 grupos. Se ajustan en A y se miden en B, y al revés.
   Se acepta solo si gana >= +0.001 sobre la mezcla de 30 en las dos direcciones; pesos finales = media de A y B.
 - Q3: se comparan +q3h, +q3mj, +q3hm y +las tres (peso igual por grupo). Se elige la de mayor media entre A y B
   y se acepta solo si gana >= +0.001 en los dos cortes.
+- t09k: base = mezcla de 30, más los grupos de Q3 solo si Q3 cumple. Se comparan +esp, +atn y +las dos con la
+  misma regla que Q3.
 
 Uso (desde la raíz del repo, con las predicciones en la carpeta de datos):
     python train/mezclas_q3_q5.py q5 data
     python train/mezclas_q3_q5.py q3 data
+    python train/mezclas_q3_q5.py k data
     python train/mezclas_q3_q5.py q5 data --csv salida.csv   # además escribe el envío (solo si pasa la regla)
 """
 import argparse
@@ -34,6 +37,8 @@ BASE = {
     "unet": ("t09h_salidas/val_unet_{k}.npz", "ens", "t09h_salidas/submission_unet.csv"),
 }
 NUEVOS = {g: (f"t09j_salidas/val_{g}_{{k}}.npz", "ens", f"t09j_salidas/submission_{g}.csv") for g in ("q3h", "q3mj", "q3hm")}
+
+NUEVOS_K = {g: (f"t09k_salidas/val_{g}_{{k}}.npz", "ens", f"t09k_salidas/submission_{g}.csv") for g in ("esp", "atn")}
 
 
 def cargar(datos, grupos):
@@ -129,27 +134,28 @@ def prueba_q5(datos):
     return res, BASE, final
 
 
-def prueba_q3(datos):
-    grupos = {**BASE, **NUEVOS}
+def prueba_grupos(datos, previos, nuevos, candidatas):
+    """Compara la base `previos` con cada candidata (base + grupos nuevos), con peso igual por grupo."""
+    grupos = {**previos, **nuevos}
     C = cargar(datos, grupos)
     nombres = list(grupos)
 
     def pesos_de(extra):
-        usa = np.array([g in BASE or g in extra for g in nombres], float)
+        usa = np.array([g in previos or g in extra for g in nombres], float)
         return np.repeat((usa / usa.sum())[:, None], 4, axis=1)
 
     base = {k: medir(*C[k], pesos_de(())) for k in CORTES}
-    res = {"base": {k: dict(score=base[k][0], rmse=base[k][1].tolist()) for k in CORTES}, "solos": {}, "mezclas": {}}
+    res = {"grupos_base": list(previos), "base": {k: dict(score=base[k][0], rmse=base[k][1].tolist()) for k in CORTES},
+           "solos": {}, "mezclas": {}}
     for k in CORTES:
-        print(f"mezcla de 30 en {k}: {base[k][0]:.5f} · {texto(base[k][1])}")
-    for g in ("lead", *NUEVOS):
+        print(f"base de {len(previos)} grupos en {k}: {base[k][0]:.5f} · {texto(base[k][1])}")
+    for g in ("lead", *nuevos):
         w = np.repeat(np.array([x == g for x in nombres], float)[:, None], 4, axis=1)
         res["solos"][g] = {}
         for k in CORTES:
             s, rmse = medir(*C[k], w)
             res["solos"][g][k] = dict(score=s, rmse=rmse.tolist())
             print(f"solo {g:5s} {k}: {s:.5f} · {texto(rmse)}")
-    candidatas = {"+q3h": ("q3h",), "+q3mj": ("q3mj",), "+q3hm": ("q3hm",), "+las tres": tuple(NUEVOS)}
     for nombre, extra in candidatas.items():
         r = {}
         for k in CORTES:
@@ -161,8 +167,22 @@ def prueba_q3(datos):
     res["mejor"] = mejor
     res["cumple"] = all(res["mezclas"][mejor][k]["dif"] >= UMBRAL for k in CORTES)
     print(f"mayor media: {mejor} ·", "CUMPLE la regla" if res["cumple"] else "NO cumple la regla")
-    usados = {g: v for g, v in grupos.items() if g in BASE or g in candidatas[mejor]}
+    usados = {g: v for g, v in grupos.items() if g in previos or g in candidatas[mejor]}
     return res, usados, iguales(len(usados))
+
+
+def prueba_q3(datos):
+    candidatas = {"+q3h": ("q3h",), "+q3mj": ("q3mj",), "+q3hm": ("q3hm",), "+las tres": tuple(NUEVOS)}
+    return prueba_grupos(datos, BASE, NUEVOS, candidatas)
+
+
+def prueba_k(datos):
+    """La base es la mezcla de 30, más los grupos de Q3 solo si Q3 cumple su regla."""
+    print("— Q3, para fijar la base —")
+    q3, usados, _ = prueba_q3(datos)
+    print("— t09k —")
+    candidatas = {"+esp": ("esp",), "+atn": ("atn",), "+las dos": tuple(NUEVOS_K)}
+    return prueba_grupos(datos, usados if q3["cumple"] else BASE, NUEVOS_K, candidatas)
 
 
 def escribir_envio(datos, grupos, W, destino):
@@ -190,12 +210,12 @@ def escribir_envio(datos, grupos, W, destino):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("prueba", choices=("q5", "q3"))
+    ap.add_argument("prueba", choices=("q5", "q3", "k"))
     ap.add_argument("datos", type=Path)
     ap.add_argument("--json", type=Path)
     ap.add_argument("--csv", type=Path)
     a = ap.parse_args()
-    res, grupos, W = (prueba_q5 if a.prueba == "q5" else prueba_q3)(a.datos)
+    res, grupos, W = {"q5": prueba_q5, "q3": prueba_q3, "k": prueba_k}[a.prueba](a.datos)
     if a.json:
         a.json.write_text(json.dumps(res, indent=1))
     if a.csv:
