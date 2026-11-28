@@ -14,7 +14,7 @@ Skill de trabajo para el repo del concurso. Si el repo tiene su propio `CLAUDE.m
 - Validar siempre con corte temporal (por ejemplo, las últimas dos semanas de junio), nunca con split aleatorio.
 - Se evalúan solo las horas 00, 03, …, 21 UTC (646,800 filas). Envío: CSV `id,RH,T,U,V` con `id = YYYYMMDDHH_fila_columna`.
 - Métrica: `score = 1 − (RMSE_RH/25.360 + RMSE_T/2.0652 + RMSE_U/2.6776 + RMSE_V/2.0876)/4`. 0 = climatología; ~0.40 = baseline del starter; las 4 variables pesan igual.
-- Leaderboard público ~30 %, privado ~70 % (el que cuenta). Se eligen 2 submissions finales. Límite diario confirmado: 5 envíos/día. Baseline del equipo: starter CNN, público 0.42782 (validación interna 0.3377), enviado como Vicuña.
+- Leaderboard público ~30 %, privado ~70 % (el que cuenta). Se eligen 2 submissions finales. Límite diario: 10 envíos/día según Kaggle; tope interno de 2 y solo Johan sube, con aprobación. Baseline del equipo: starter CNN, público 0.42782 (validación interna 0.3377), enviado como Vicuña.
 
 ## Contexto del concurso
 - Cierre martes 8 dic 23:59 (hora de Lima), sin extensiones. Finalistas 10 dic. Final presencial sáb 12 dic, 2–5 p. m., FACI.
