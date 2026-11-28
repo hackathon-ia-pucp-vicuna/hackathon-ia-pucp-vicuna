@@ -55,18 +55,19 @@ def cargar(datos, grupos):
         ini, fin = ("2024061600", "2024063023") if k == "A" else ("2024060100", "2024061523")
         esperadas = t[(t >= ini) & (t <= fin)]
         assert np.array_equal(tiempos, esperadas), f"el corte {k} no tiene las horas esperadas"
-        salida[k] = (np.stack(preds).astype(np.float64), Y[[pos[x] for x in ev]].astype(np.float64))
+        salida[k] = (np.stack(preds).astype(np.float32), Y[[pos[x] for x in ev]].astype(np.float32))
     return salida
 
 
 def combinar(P, W):
     """W: (G,4), peso de cada grupo en cada variable."""
-    out = np.einsum("gnhwv,gv->nhwv", P, W, optimize=True)
+    out = np.einsum("gnhwv,gv->nhwv", P, W.astype(np.float32), optimize=True)
     out[..., 0] = np.clip(out[..., 0], 0, 100)
     return out
 
 
 def medir(P, y, W):
+    """Score oficial. En float32, como validacion.py en las rondas anteriores (en float64 cambia en ~5e-5)."""
     rmse = np.sqrt(((combinar(P, W) - y) ** 2).mean(axis=(0, 1, 2)))
     return score(rmse, ESCALAS_OFICIALES), rmse
 
@@ -95,7 +96,7 @@ def pesos_simplex(E):
 
 def ajustar(P, y):
     """Pesos (G,4) ajustados por variable. Con suma 1, el error es (P - y) w."""
-    return np.stack([pesos_simplex((P[..., v] - y[..., v]).reshape(len(P), -1).T) for v in range(4)], axis=1)
+    return np.stack([pesos_simplex((P[..., v].astype(np.float64) - y[..., v]).reshape(len(P), -1).T) for v in range(4)], axis=1)
 
 
 def iguales(n):
