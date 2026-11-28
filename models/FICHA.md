@@ -2,9 +2,25 @@
 
 Equipo Vicuña · Hackathon IA PUCP 2026. Reducción de escala espacial: del GFS (~27 km) a lo que daría WRF (3 km) en la Cordillera Blanca.
 
-## Producto desde el 28 nov: mezcla de 30 (envío 0.50332)
+## Producto: mezcla de 8 grupos (envío 0.50506)
 
-`models/modelo.json` lista **30 miembros**, 5 semillas de cada configuración. La salida es su media simple, cada uno con la HR recortada a 0–100 %.
+`models/modelo.json` lista **45 miembros** en 8 grupos de igual peso, 5 semillas cada uno: los 6 de la mezcla de 30 (abajo), `esp` y `atn`, todos de la misma variante. Cada miembro recorta la HR a 0–100 % y la media es **por variable**: `esp` está formado por las redes `rt` (aportan solo RH y T) y `uv` (solo U y V), así que cada variable promedia 40 salidas.
+
+| Archivos en `ensamble/` | Configuración | Origen |
+|---|---|---|
+| `rt_s*`, `uv_s*` | `lead` con la pérdida y el aporte solo en RH y T, o en U y V | `train/t09k_especialistas.ipynb` |
+| `atn_s*` | `lead` con dos capas de atención sobre la grilla GFS (17×13) | `train/t09k_especialistas.ipynb` |
+
+- **Envío:** `submission_k.csv`, 28 nov, público **0.50506**. Referencia de Kaggle: **59069276**. Kaggle `johancg04/vicuna-t09k-especialistas` v3.
+- **Validación de la mezcla** (corte temporal): A **0.49366**, B **0.49832** (mezcla de 30: 0.49150 y 0.49631). Los pesos publicados se reentrenaron con todos los datos: no tienen validación propia.
+- **Normalización:** la misma de antes (todas las horas); `estadisticas_ensamble.npz` no cambia.
+- **Tamaño:** **97.6 MB** los 45 (97,619,645 bytes); la mezcla de 30 pesaba 71.7 MB.
+- **Reproducción con `predecir()`** (28 nov, Docker, torch 2.5.1+cpu): las **646,800 filas** del CSV enviado, diferencia máxima RH 0.00136, T 0.00090, U 0.00094, V 0.00093 (media 0.00029 o menos); el límite de T50 es 0.002. El CSV tiene doble redondeo a 3 decimales. En la red con atención, la GPU de Kaggle difiere de la CPU hasta 0.007 en RH (grupo `atn` solo, muestra de 2,400 filas); la CPU coincide con un cálculo en doble precisión (máximo 0.00006). La causa en la GPU no se ha determinado. Paridad app/notebook con los 45 pesos en CPU: menor que 1e-5.
+- **Tiempo de 24 h en CPU** (28 nov, Intel i9-9880H, Docker): limitado a 2 CPU y con el equipo frenado por temperatura (45–54 % de velocidad), 45 miembros tardan **25.0 y 21.2 s** frente a 18.6 y 14.8 s con 30, medidos en pares seguidos (mediana de 3): entre 1.34 y 1.43 veces más. No es comparable con las cifras en reposo de abajo. Pico de memoria: unos 550 MB. App (Streamlit, `AppTest`, Open-Meteo en vivo, 4 CPU, equipo frenado): primera carga 41.2 s, 0 excepciones y 0 errores en las tres localidades; con la caché llena, 0.11 s o menos. Falta medirlo en el servidor final (T47).
+
+## Mezcla de 30 (envío 0.50332, producto del 28 nov; historial)
+
+30 miembros, 5 semillas de cada configuración; siguen dentro de la mezcla actual. La salida es su media simple, cada uno con la HR recortada a 0–100 %.
 
 | Archivos en `ensamble/` | Configuración | Origen |
 |---|---|---|
