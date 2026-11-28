@@ -85,7 +85,7 @@ def ventanas_por_hora(X, times, k=3):
 
 def ventanas_de_la_noche(X, times, noche):
     """
-    Ventanas de las horas de la noche `noche` (YYYYMMDD UTC, 00–12 UTC), solo con horas consecutivas.
+    Ventanas de las horas de la noche `noche` (YYYYMMDD UTC, 01–12 UTC), solo con horas consecutivas.
     Lo usan la app y el aviso de Telegram. Devuelve (Xw, times, X_t, faltan): X_t es el GFS de la hora t
     de cada ventana y `faltan` las horas de la noche que no se pueden predecir ('YYYYMMDDHH').
     """

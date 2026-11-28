@@ -1,7 +1,7 @@
 """
 La app y el aviso de Telegram solo arman ventanas con horas consecutivas (T35 · HU-01).
 
-Sin red ni pesos. Con las 04 y 05 UTC ausentes, las horas 04–07 de la noche no se predicen (les falta
+Sin red ni pesos. La noche va de 01 a 12 UTC (12 horas). Con las 04 y 05 UTC ausentes, las horas 04–07 de la noche no se predicen (les falta
 t, t-1 o t-2) y la app y el aviso lo advierten, en vez de rellenar la ventana con horas anteriores.
 
 Se ejecuta con:  pytest -q tests/test_ventanas_producto.py
@@ -37,7 +37,7 @@ def test_ninguna_ventana_cruza_un_hueco():
     X, t = con_hueco()
     Xw, t_noche, X_t, faltan = entrada_gfs.ventanas_de_la_noche(X, t, NOCHE)
     assert faltan == SIN_PREDICCION
-    assert not set(t_noche) & set(SIN_PREDICCION) and len(t_noche) == 9
+    assert not set(t_noche) & set(SIN_PREDICCION) and len(t_noche) == 8
     pos = {h: i for i, h in enumerate(t)}
     for ventana, gfs, hora in zip(Xw, X_t, t_noche):
         i = pos[hora]
@@ -57,7 +57,7 @@ def test_la_app_advierte_las_horas_que_faltan(app):  # noqa: F811
         at.run()
     sin_trazas(at)
     assert any("Faltan datos del pronóstico" in w.value for w in at.warning)
-    assert len(pred.call_args[0][0]) == 9
+    assert len(pred.call_args[0][0]) == 8
 
 
 def test_el_aviso_de_telegram_advierte_las_horas_que_faltan(app):  # noqa: F811
