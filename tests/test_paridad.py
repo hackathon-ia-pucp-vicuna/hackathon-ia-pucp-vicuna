@@ -3,7 +3,7 @@ Paridad entre la red de cada notebook de entrenamiento y su copia en app/predict
 
 Variantes:
 - starter (línea base): `Net` de train/starter_notebook.ipynb contra predict.construir_red().
-- residuo_crudo_profundo (T09/T20): `Net` (la de t09b más la opción lead) y `UNet` de train/t09k_especialistas.ipynb contra
+- residuo_crudo_profundo (T09/T20): `Net` (la de t09b más la opción lead) y `UNet` de train/t09m_epocas_ancho.ipynb contra
   predict.construir_red_residuo() (lead cíclica y lineal, y con atención) y predict.construir_red_unet().
 
 Para cada variante:
@@ -31,7 +31,7 @@ sys.path.insert(0, str(RAIZ / "app"))
 import predict  # noqa: E402
 
 NOTEBOOK = RAIZ / "train" / "starter_notebook.ipynb"
-NOTEBOOK_RESIDUO = RAIZ / "train" / "t09k_especialistas.ipynb"   # red de t09b con la opción lead, la U-Net y la atención
+NOTEBOOK_RESIDUO = RAIZ / "train" / "t09m_epocas_ancho.ipynb"   # red de t09b con la opción lead, la U-Net y la atención
 TOLERANCIA = 1e-5
 CLAVES_NET = ("skip", "terreno", "profundo", "w", "bloques", "enc_prof", "dropout", "lags")
 CFG_RESIDUO = {"w": 64, "bloques": [1, 2, 4, 1], "enc_prof": False, "dropout": 0.1, "wd": 0.0001, "lags": 3,
@@ -71,7 +71,7 @@ def red_del_notebook(st):
 
 
 def celda_red_residuo(st):
-    """Ejecuta tal cual la celda de la red de t09k_especialistas (grilla, DEM, interpolar, Bloque y Net) con `st`."""
+    """Ejecuta tal cual la celda de la red de t09m_epocas_ancho (grilla, DEM, interpolar, Bloque y Net) con `st`."""
     celdas = ["".join(c["source"]) for c in json.loads(NOTEBOOK_RESIDUO.read_text(encoding="utf-8"))["cells"]
               if c["cell_type"] == "code"]
     ns = {"np": np, "torch": torch, "nn": nn, "F": F, "st": st, "dem": st["dem"],

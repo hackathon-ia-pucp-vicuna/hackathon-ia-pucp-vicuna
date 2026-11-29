@@ -2,7 +2,24 @@
 
 Equipo Vicuña · Hackathon IA PUCP 2026. Reducción de escala espacial: del GFS (~27 km) a lo que daría WRF (3 km) en la Cordillera Blanca.
 
-## Producto: mezcla de 8 grupos (envío 0.50506)
+## Producto: mezcla de 11 grupos (envío 0.50794)
+
+`models/modelo.json` lista **65 miembros** en 11 grupos de igual peso, 5 semillas cada uno: los 8 de la mezcla anterior (abajo), `esp40`, `atn40` y `atn96`, todos de la misma variante. Cada miembro recorta la HR a 0–100 % y la media es **por variable**: `esp40` está formado por las redes `rt40` (solo RH y T) y `uv40` (solo U y V), así que cada variable promedia 55 salidas.
+
+| Archivos en `ensamble/` | Configuración | Origen |
+|---|---|---|
+| `rt40_s*`, `uv40_s*` | como `rt` y `uv`, con 40 épocas | `train/t09m_epocas_ancho.ipynb` |
+| `atn40_s*` | como `atn`, con 40 épocas | `train/t09m_epocas_ancho.ipynb` |
+| `atn96_s*` | como `atn`, con ancho 96 | `train/t09m_epocas_ancho.ipynb` |
+
+- **Envío:** `submission_m.csv`, 29 nov, público **0.50794**. Referencia de Kaggle: **59110967**. Kaggle `johancg04/vicuna-t09m-epocas-ancho` v1.
+- **Validación de la mezcla** (corte temporal): A **0.49670**, B **0.49996** (mezcla de 8 grupos: 0.49366 y 0.49832). Los pesos publicados se reentrenaron con todos los datos: no tienen validación propia.
+- **Normalización:** la misma de antes (todas las horas); `estadisticas_ensamble.npz` no cambia (diferencia 0.0 frente a las de los cuatro grupos nuevos).
+- **Tamaño:** **144.5 MB** los 65 (144,531,935 bytes); cada archivo pesa menos de 100 MB.
+- **Reproducción con `predecir()`** (29 nov, Docker, torch 2.5.1+cpu, 2 CPU): las **646,800 filas** del CSV enviado, diferencia máxima **RH 0.00292**, T 0.00086, U 0.00102, V 0.00109 (media 0.00035 o menos). **RH supera el límite de 0.002 de T50.** En una muestra de 2,400 filas, los grupos sin atención difieren como máximo 0.0006 (redondeo) y los tres con atención hasta 0.0099 en RH (`atn40`) entre la GPU de Kaggle y la CPU; la causa en la GPU no se ha determinado. La inferencia del propio notebook en CPU da la misma diferencia (0.00291 en RH en la muestra), así que no viene de la copia de la app. Paridad app/notebook con los 65 pesos en CPU: 0.0.
+- **Tiempo y memoria** (29 nov, Intel i9-9880H, Docker, 2 CPU y 2 hilos, mediana de 5, alternando): 24 h en **26.6 y 30.1 s** con 65 miembros frente a 15.8 y 17.8 s con 45; pico 630–647 MB frente a 581–586 MB (sin Streamlit). App (`AppTest`, Open-Meteo en vivo, equipo frenado al 37–47 %): primera carga 33.3 s, 0 excepciones y 0 errores en las tres localidades, 0.06 s o menos con caché. Falta medirlo en el servidor final (T47).
+
+## Mezcla de 8 grupos (envío 0.50506, producto anterior; historial)
 
 `models/modelo.json` lista **45 miembros** en 8 grupos de igual peso, 5 semillas cada uno: los 6 de la mezcla de 30 (abajo), `esp` y `atn`, todos de la misma variante. Cada miembro recorta la HR a 0–100 % y la media es **por variable**: `esp` está formado por las redes `rt` (aportan solo RH y T) y `uv` (solo U y V), así que cada variable promedia 40 salidas.
 

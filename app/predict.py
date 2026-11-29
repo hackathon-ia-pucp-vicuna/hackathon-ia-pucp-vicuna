@@ -6,7 +6,7 @@ Usa la MISMA red y los MISMOS pesos que la submission de Kaggle. Qué pesos se c
 referencia y archivo de estadísticas. La salida es la media de los miembros, cada uno con la HR
 recortada a 0–100.
 La media es por variable: un miembro con cfg["vars"] (índices de RH, T, U, V) aporta solo a esas
-variables, como los especialistas de train/t09k_especialistas.ipynb.
+variables, como los especialistas de train/t09k_especialistas.ipynb y train/t09m_epocas_ancho.ipynb.
 
 Variantes que se pueden construir (copias de las redes de los notebooks; `tests/test_paridad.py`
 comprueba que dan la misma salida que la red del notebook):

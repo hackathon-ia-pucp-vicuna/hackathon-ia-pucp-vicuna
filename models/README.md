@@ -7,4 +7,4 @@ Aquí van los **pesos de tu modelo final**: los mismos que generaron tu submissi
 
 Link a los pesos (solo si no están en esta carpeta): [pegar link]
 
-En este repo: `modelo.pt` (línea base, T03) y `ensamble/` con `modelo.json` (los 45 miembros del producto, envío 59069276, 97.6 MB, T50). Detalle en `FICHA.md`.
+En este repo: `modelo.pt` (línea base, T03) y `ensamble/` con `modelo.json` (los 65 miembros del producto, envío 59110967, 144.5 MB, T50). Detalle en `FICHA.md`.

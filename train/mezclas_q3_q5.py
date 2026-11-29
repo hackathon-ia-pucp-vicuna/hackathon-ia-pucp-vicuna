@@ -1,5 +1,5 @@
 """
-Evaluación de las pruebas Q5 (pesos por variable), Q3 (pesos de muestra) y t09k frente a la mezcla de 30 (T20). Solo NumPy.
+Evaluación de las pruebas Q5 (pesos por variable), Q3 (pesos de muestra), t09k y t09l (T20). Solo NumPy.
 
 Reglas fijadas antes de ver resultados (28 nov):
 - Q5: por variable, pesos no negativos que suman 1 sobre los 6 grupos. Se ajustan en A y se miden en B, y al revés.
@@ -8,11 +8,14 @@ Reglas fijadas antes de ver resultados (28 nov):
   y se acepta solo si gana >= +0.001 en los dos cortes.
 - t09k: base = mezcla de 30, más los grupos de Q3 solo si Q3 cumple. Se comparan +esp, +atn y +las dos con la
   misma regla que Q3.
+- t09l: base = mezcla de 8 grupos (mezcla de 30, esp y atn). Se comparan +atnesp, +unetesp y +las dos con la misma regla.
+- t09m: base = mezcla de 8 grupos. Se comparan +esp40, +atn40, +atn96 y +las tres con la misma regla que Q3.
 
 Uso (desde la raíz del repo, con las predicciones en la carpeta de datos):
     python train/mezclas_q3_q5.py q5 data
     python train/mezclas_q3_q5.py q3 data
     python train/mezclas_q3_q5.py k data
+    python train/mezclas_q3_q5.py l data
     python train/mezclas_q3_q5.py q5 data --csv salida.csv   # además escribe el envío (solo si pasa la regla)
 """
 import argparse
@@ -39,6 +42,10 @@ BASE = {
 NUEVOS = {g: (f"t09j_salidas/val_{g}_{{k}}.npz", "ens", f"t09j_salidas/submission_{g}.csv") for g in ("q3h", "q3mj", "q3hm")}
 
 NUEVOS_K = {g: (f"t09k_salidas/val_{g}_{{k}}.npz", "ens", f"t09k_salidas/submission_{g}.csv") for g in ("esp", "atn")}
+
+NUEVOS_L = {g: (f"t09l_salidas/val_{g}_{{k}}.npz", "ens", f"t09l_salidas/submission_{g}.csv") for g in ("atnesp", "unetesp")}
+
+NUEVOS_M = {g: (f"t09m_salidas/val_{g}_{{k}}.npz", "ens", f"t09m_salidas/submission_{g}.csv") for g in ("esp40", "atn40", "atn96")}
 
 
 def cargar(datos, grupos):
@@ -185,6 +192,18 @@ def prueba_k(datos):
     return prueba_grupos(datos, usados if q3["cumple"] else BASE, NUEVOS_K, candidatas)
 
 
+def prueba_l(datos):
+    """La base es la mezcla de 8 grupos del envío 59069276."""
+    candidatas = {"+atnesp": ("atnesp",), "+unetesp": ("unetesp",), "+las dos": tuple(NUEVOS_L)}
+    return prueba_grupos(datos, {**BASE, **NUEVOS_K}, NUEVOS_L, candidatas)
+
+
+def prueba_m(datos):
+    """La base es la mezcla de 8 grupos del envío 59069276."""
+    candidatas = {**{f"+{g}": (g,) for g in NUEVOS_M}, "+las tres": tuple(NUEVOS_M)}
+    return prueba_grupos(datos, {**BASE, **NUEVOS_K}, NUEVOS_M, candidatas)
+
+
 def escribir_envio(datos, grupos, W, destino):
     """Combina los CSV de test por grupo con los pesos W (G,4)."""
     ids, total = None, 0
@@ -210,12 +229,12 @@ def escribir_envio(datos, grupos, W, destino):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("prueba", choices=("q5", "q3", "k"))
+    ap.add_argument("prueba", choices=("q5", "q3", "k", "l", "m"))
     ap.add_argument("datos", type=Path)
     ap.add_argument("--json", type=Path)
     ap.add_argument("--csv", type=Path)
     a = ap.parse_args()
-    res, grupos, W = {"q5": prueba_q5, "q3": prueba_q3, "k": prueba_k}[a.prueba](a.datos)
+    res, grupos, W = {"q5": prueba_q5, "q3": prueba_q3, "k": prueba_k, "l": prueba_l, "m": prueba_m}[a.prueba](a.datos)
     if a.json:
         a.json.write_text(json.dumps(res, indent=1))
     if a.csv:

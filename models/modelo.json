@@ -1,17 +1,19 @@
 {
- "descripcion": "Ensamble del envío submission_k.csv (28 nov 2026, público 0.50506): 8 grupos de igual peso (r1, r2, lead, ancho96, ep40, unet, esp y atn), 5 semillas cada uno, 45 miembros, cada uno con la HR recortada a 0–100. La media es por variable: el grupo esp son las redes rt (solo RH y T) y uv (solo U y V). Pesos entrenados con todos los datos de train.npz: no tienen validación propia; la mezcla valida 0.49366 (A) y 0.49832 (B).",
- "envio_kaggle": 59069276,
+ "descripcion": "Ensamble del envío submission_m.csv (29 nov 2026, público 0.50794): 11 grupos de igual peso (r1, r2, lead, ancho96, ep40, unet, esp, atn, esp40, atn40 y atn96), 5 semillas cada uno, 65 miembros, cada uno con la HR recortada a 0–100. La media es por variable: esp son las redes rt (solo RH y T) y uv (solo U y V), y esp40 son rt40 y uv40. Pesos entrenados con todos los datos de train.npz: no tienen validación propia; la mezcla valida 0.49670 (A) y 0.49996 (B).",
+ "envio_kaggle": 59110967,
  "notebook": [
   "train/t09b_capacidad.ipynb (r1, r2)",
   "train/t09d_lead.ipynb (lead)",
   "train/t09h_diversidad.ipynb (ancho96, ep40, unet)",
-  "train/t09k_especialistas.ipynb (rt, uv, atn)"
+  "train/t09k_especialistas.ipynb (rt, uv, atn)",
+  "train/t09m_epocas_ancho.ipynb (rt40, uv40, atn40, atn96)"
  ],
  "kernel_kaggle": [
   "johancg04/vicuna-t09b-capacidad v2",
   "johancg04/vicuna-t09d-lead v1",
   "johancg04/vicuna-t09h-diversidad v1",
-  "johancg04/vicuna-t09k-especialistas v3"
+  "johancg04/vicuna-t09k-especialistas v3",
+  "johancg04/vicuna-t09m-epocas-ancho v1"
  ],
  "variante": "residuo_crudo_profundo",
  "estadisticas": "estadisticas_ensamble.npz",
@@ -185,6 +187,96 @@
   },
   "atn": {
    "w": 64,
+   "bloques": [
+    1,
+    2,
+    4,
+    1
+   ],
+   "enc_prof": false,
+   "dropout": 0.1,
+   "wd": 0.0001,
+   "lags": 3,
+   "skip": false,
+   "residuo": "crudo",
+   "terreno": false,
+   "profundo": true,
+   "peso_mj": 1,
+   "epocas": 25,
+   "lead": "lineal",
+   "arq": "atn"
+  },
+  "rt40": {
+   "w": 64,
+   "bloques": [
+    1,
+    2,
+    4,
+    1
+   ],
+   "enc_prof": false,
+   "dropout": 0.1,
+   "wd": 0.0001,
+   "lags": 3,
+   "skip": false,
+   "residuo": "crudo",
+   "terreno": false,
+   "profundo": true,
+   "peso_mj": 1,
+   "epocas": 40,
+   "lead": "lineal",
+   "vars": [
+    0,
+    1
+   ]
+  },
+  "uv40": {
+   "w": 64,
+   "bloques": [
+    1,
+    2,
+    4,
+    1
+   ],
+   "enc_prof": false,
+   "dropout": 0.1,
+   "wd": 0.0001,
+   "lags": 3,
+   "skip": false,
+   "residuo": "crudo",
+   "terreno": false,
+   "profundo": true,
+   "peso_mj": 1,
+   "epocas": 40,
+   "lead": "lineal",
+   "vars": [
+    2,
+    3
+   ]
+  },
+  "atn40": {
+   "w": 64,
+   "bloques": [
+    1,
+    2,
+    4,
+    1
+   ],
+   "enc_prof": false,
+   "dropout": 0.1,
+   "wd": 0.0001,
+   "lags": 3,
+   "skip": false,
+   "residuo": "crudo",
+   "terreno": false,
+   "profundo": true,
+   "peso_mj": 1,
+   "epocas": 40,
+   "lead": "lineal",
+   "arq": "atn"
+  },
+  "atn96": {
+   "w": 96,
    "bloques": [
     1,
     2,
@@ -502,13 +594,133 @@
    "sha256": "ce2d88815e6fed318ad9866b75cb90aa9bb1c5d0cff8113d16db615db599870a",
    "configuracion": "atn",
    "semilla": 4
+  },
+  {
+   "archivo": "ensamble/rt40_s0.pt",
+   "sha256": "e57e22e2f11ef2bca8834ea91e8eab047c4a71fbaf8bcb353d692a1fc405d75e",
+   "configuracion": "rt40",
+   "semilla": 0
+  },
+  {
+   "archivo": "ensamble/rt40_s1.pt",
+   "sha256": "06674e851bd0834f0709268c7d041b30acc58447952fb5585a3f8c4e9c83a4fb",
+   "configuracion": "rt40",
+   "semilla": 1
+  },
+  {
+   "archivo": "ensamble/rt40_s2.pt",
+   "sha256": "f8b4a4443e21e74424c879d5f527a8246e0b0d7bcc3df9ebf1026fd31da4dbd1",
+   "configuracion": "rt40",
+   "semilla": 2
+  },
+  {
+   "archivo": "ensamble/rt40_s3.pt",
+   "sha256": "d42e25b4c5dbe1fc879e1f6f762b41a12f7225e4cb482b67a86d4289c11f4e4f",
+   "configuracion": "rt40",
+   "semilla": 3
+  },
+  {
+   "archivo": "ensamble/rt40_s4.pt",
+   "sha256": "396527aed5d33a65e6d6d36b6edc8fdc954405f9859c1846dd6972ea72b95c2a",
+   "configuracion": "rt40",
+   "semilla": 4
+  },
+  {
+   "archivo": "ensamble/uv40_s0.pt",
+   "sha256": "f7d24aabbe8edfff8cd76c84705799d60d1b5076ae02c487933a34d65d0105c7",
+   "configuracion": "uv40",
+   "semilla": 0
+  },
+  {
+   "archivo": "ensamble/uv40_s1.pt",
+   "sha256": "51ec76f7da6f846563597930df9a78fa210dd83d81ea4a12c48ab29b0b8c2ef5",
+   "configuracion": "uv40",
+   "semilla": 1
+  },
+  {
+   "archivo": "ensamble/uv40_s2.pt",
+   "sha256": "f9776fb1b77835fc42a062e5a287bfecebc9df21cbafe04f014a97df12c8d68a",
+   "configuracion": "uv40",
+   "semilla": 2
+  },
+  {
+   "archivo": "ensamble/uv40_s3.pt",
+   "sha256": "96b971afb2eb4253bfb1b22296fe099adc640b05f65ac19831653a3f2117984c",
+   "configuracion": "uv40",
+   "semilla": 3
+  },
+  {
+   "archivo": "ensamble/uv40_s4.pt",
+   "sha256": "240102ca11c5a75853fbdc73e8501ccfae8c7d3cc113d703689901572dc43e32",
+   "configuracion": "uv40",
+   "semilla": 4
+  },
+  {
+   "archivo": "ensamble/atn40_s0.pt",
+   "sha256": "19ca5f16deefb95ef79246dc0af2ac8a81908995892af33d630a9243d561fbc3",
+   "configuracion": "atn40",
+   "semilla": 0
+  },
+  {
+   "archivo": "ensamble/atn40_s1.pt",
+   "sha256": "e178aded0942bb5fc4921ca6172f4f8580745891c9ba709e30e716af2f630525",
+   "configuracion": "atn40",
+   "semilla": 1
+  },
+  {
+   "archivo": "ensamble/atn40_s2.pt",
+   "sha256": "3b07633748b4b5446637677f40b53fa4d7b9bef7a28cd2bb158e142cd1141f04",
+   "configuracion": "atn40",
+   "semilla": 2
+  },
+  {
+   "archivo": "ensamble/atn40_s3.pt",
+   "sha256": "95cd75fc4a9fcbdf535ba36ad893c4108d9d7bb3d429f38bc505d04560de2afd",
+   "configuracion": "atn40",
+   "semilla": 3
+  },
+  {
+   "archivo": "ensamble/atn40_s4.pt",
+   "sha256": "cc69c864ae58df5b6d6a1f8057df1558db12b7db23f61b0df2ef03024b43b951",
+   "configuracion": "atn40",
+   "semilla": 4
+  },
+  {
+   "archivo": "ensamble/atn96_s0.pt",
+   "sha256": "96eeb9e2a6544b23c6f4a19b0c47bf3b6b2fdb4679bbbfa86c20edf82f32717c",
+   "configuracion": "atn96",
+   "semilla": 0
+  },
+  {
+   "archivo": "ensamble/atn96_s1.pt",
+   "sha256": "80e69af695b0c6efee4b3d1571c5963ce657fade727a9c037e4a48a72635609a",
+   "configuracion": "atn96",
+   "semilla": 1
+  },
+  {
+   "archivo": "ensamble/atn96_s2.pt",
+   "sha256": "1c4104066a9648d0963e636ff6e3e48aca23aa916bffafe5263caf78858f5b23",
+   "configuracion": "atn96",
+   "semilla": 2
+  },
+  {
+   "archivo": "ensamble/atn96_s3.pt",
+   "sha256": "02584f1c157416264a6dd50d0f19c86f466c16263120118ce66fcc17dbe37ab1",
+   "configuracion": "atn96",
+   "semilla": 3
+  },
+  {
+   "archivo": "ensamble/atn96_s4.pt",
+   "sha256": "039b9354010a28b5c3e3483a8f5103ca5d5e97952ba7d6c1692a16dd950a3e20",
+   "configuracion": "atn96",
+   "semilla": 4
   }
  ],
  "envio": {
-  "archivo": "submission_k.csv",
-  "publico": 0.50506,
-  "fecha": "2026-11-28",
+  "archivo": "submission_m.csv",
+  "publico": 0.50794,
+  "fecha": "2026-11-29",
   "nota": "Referencia tomada de `kaggle competitions submissions`.",
-  "anterior": 59028408
+  "anterior": 59069276
  }
 }

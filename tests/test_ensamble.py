@@ -1,10 +1,10 @@
 """
-Pesos del ensamble del producto en models/ (T50 · HU-09): mezcla de 8 grupos, envío del 28 nov (público 0.50506).
+Pesos del ensamble del producto en models/ (T50 · HU-09): mezcla de 11 grupos, envío del 29 nov (público 0.50794).
 
-- El manifiesto models/modelo.json lista 45 miembros y sus SHA-256 coinciden con los archivos.
+- El manifiesto models/modelo.json lista 65 miembros y sus SHA-256 coinciden con los archivos.
 - `generar_estadisticas.py --ensamble` usa todas las horas y se compara con la normalización del manifiesto.
-- Con la data oficial: la inferencia del propio notebook de entrenamiento (train/t09k_especialistas.ipynb, que
-  también construye las redes de las rondas anteriores), con los 45 pesos en CPU, reproduce una muestra fija de 2,400 filas del CSV enviado (24 horas de test).
+- Con la data oficial: la inferencia del propio notebook de entrenamiento (train/t09m_epocas_ancho.ipynb, que
+  también construye las redes de las rondas anteriores), con los 65 pesos en CPU, reproduce una muestra fija de 2,400 filas del CSV enviado (24 horas de test).
 
 La app (app/predict.predecir()) se prueba aparte: paridad en tests/test_paridad.py y la misma muestra en
 tests/test_predecir_ensamble.py (T49).
@@ -27,8 +27,8 @@ import generar_estadisticas as generador  # noqa: E402
 import validacion  # noqa: E402
 
 MANIFIESTO = RAIZ / "models" / "modelo.json"
-NOTEBOOK = RAIZ / "train" / "t09k_especialistas.ipynb"
-MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla40_muestra.json"
+NOTEBOOK = RAIZ / "train" / "t09m_epocas_ancho.ipynb"
+MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla65_muestra.json"
 DATA = RAIZ / "data"
 TOLERANCIA_ENVIO = 0.002            # criterio de T50, por variable
 
@@ -39,10 +39,10 @@ def manifiesto():
 
 def test_el_manifiesto_lista_los_miembros_del_envio_con_su_sha():
     m = manifiesto()
-    assert m["envio"]["publico"] == 0.50506
+    assert m["envio"]["publico"] == 0.50794
     assert m["variante"] == "residuo_crudo_profundo"
-    assert len(m["miembros"]) == 45
-    assert len({x["archivo"] for x in m["miembros"]}) == 45
+    assert len(m["miembros"]) == 65
+    assert len({x["archivo"] for x in m["miembros"]}) == 65
     for x in m["miembros"]:
         ruta = RAIZ / "models" / x["archivo"]
         assert hashlib.sha256(ruta.read_bytes()).hexdigest() == x["sha256"], x["archivo"]
@@ -57,6 +57,10 @@ def test_el_manifiesto_lista_los_miembros_del_envio_con_su_sha():
         assert m["configuraciones"][nombre] == {**c3, **cambio}, nombre
     # t09k: especialistas (pérdida y aporte solo en sus variables) y atención sobre la grilla GFS
     for nombre, cambio in (("rt", {"vars": [0, 1]}), ("uv", {"vars": [2, 3]}), ("atn", {"arq": "atn"})):
+        assert m["configuraciones"][nombre] == {**c3, **cambio}, nombre
+    # t09m: especialistas y atención a 40 épocas, y atención de ancho 96
+    for nombre, cambio in (("rt40", {"epocas": 40, "vars": [0, 1]}), ("uv40", {"epocas": 40, "vars": [2, 3]}),
+                           ("atn40", {"epocas": 40, "arq": "atn"}), ("atn96", {"w": 96, "arq": "atn"})):
         assert m["configuraciones"][nombre] == {**c3, **cambio}, nombre
 
 
@@ -103,7 +107,7 @@ def test_con_la_data_real_la_normalizacion_coincide(tmp_path):
 
 
 def inferencia_del_notebook():
-    """Celdas de la red y de la inferencia de train/t09k_especialistas.ipynb, ejecutadas tal cual en CPU."""
+    """Celdas de la red y de la inferencia de train/t09m_epocas_ancho.ipynb, ejecutadas tal cual en CPU."""
     torch = pytest.importorskip("torch")
     pd = pytest.importorskip("pandas")
     import torch.nn as nn
@@ -156,7 +160,7 @@ def test_los_pesos_reproducen_la_muestra_del_envio(tmp_path):
         mascara = np.isin(np.arange(4), cfg.get("vars", [0, 1, 2, 3]))   # especialistas: solo sus variables
         suma = suma + ns["predecir_lote"](red, D, W[sel], tte[sel]) * mascara
         cuenta += mascara
-    assert cuenta.tolist() == [40.0] * 4                                 # 8 grupos × 5 semillas por variable
+    assert cuenta.tolist() == [55.0] * 4                                 # 11 grupos × 5 semillas por variable
     P = suma / cuenta
 
     k = {h: j for j, h in enumerate(horas_muestra)}
