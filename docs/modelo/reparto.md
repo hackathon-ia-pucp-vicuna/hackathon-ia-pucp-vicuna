@@ -33,6 +33,7 @@ Meta: entrar al top 5 del público, que pide unos +0.004 de validación sobre la
 | Q3 pesos de muestra | por asignar (lalo-dev8 o maxrodev) | la suya | sin empezar | | |
 | Q4 diversidad (U-Net, E3) | Johan | johancg04 | aceptado | vicuna-t09h-diversidad v1 (#43) | mezcla de 30 frente a la de 15: A +0.00343, B +0.00650; público 0.50332 |
 | Q5 combinación por variable | por asignar | | 29 y 30 nov, con las predicciones de validación de lo aceptado | | |
+| Optimizador Muon | Johan | johancg04 | rechazado | vicuna-t20-muon v1 | cribado A: 1e-3 −0.0221, 3e-3 +0.0004, 1e-2 −0.0016 (umbral +0.002) |
 | Q6 ensamble final y FULL (T24) | Johan (T24) | la de cada dueño de los pesos | 1 dic | | |
 
 **GPU de Kaggle (26 nov):** Q1 v2 y Q2 v2 pasaron 5 horas en cola sin que Kaggle diera un motivo, con el cupo casi sin usar (0:29 de 30 h). Se cancelaron y se relanzaron desde la web. Q2 v3 quedó en cola mientras Q1 v3 corre: es un indicio de que la cuenta tiene un límite de una sesión de GPU a la vez. Por eso conviene lanzar de a un experimento por cuenta. La cuenta solo ofrece GPU T4 x2 y TPU v5e-8; no hay P100.
