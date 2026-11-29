@@ -5,6 +5,8 @@ Usa la MISMA red y los MISMOS pesos que la submission de Kaggle. Qué pesos se c
 `models/modelo.json` (el manifiesto): variante de red, miembros con su SHA-256, normalización de
 referencia y archivo de estadísticas. La salida es la media de los miembros, cada uno con la HR
 recortada a 0–100.
+La media es por variable: un miembro con cfg["vars"] (índices de RH, T, U, V) aporta solo a esas
+variables, como los especialistas de train/t09k_especialistas.ipynb y train/t09m_epocas_ancho.ipynb.
 
 Variantes que se pueden construir (copias de las redes de los notebooks; `tests/test_paridad.py`
 comprueba que dan la misma salida que la red del notebook):
@@ -12,7 +14,8 @@ comprueba que dan la misma salida que la red del notebook):
   residuo_crudo_profundo   red de T09/T20 (train/t09b_capacidad.ipynb): decodificador con bloques
                            residuales dilatados; corrige el GFS de la hora t interpolado a 3 km.
                            No usa `clim_gfs`. Un miembro con cfg["arq"] = "unet" es la U-Net de
-                           train/t09h_diversidad.ipynb, con la misma entrada, salida y término base.
+                           train/t09h_diversidad.ipynb, con la misma entrada, salida y término base. Con cfg["arq"] = "atn" es
+                           la red residual con atención sobre la grilla GFS (train/t09k_especialistas.ipynb).
 
 Archivos que necesita (ninguno se genera desde aquí):
   models/modelo.json        manifiesto (T49). Las rutas van relativas a models/; la normalización de
@@ -127,7 +130,7 @@ def construir_red(st):
 def construir_red_residuo(st, cfg):
     """
     Red de T09/T20 (`Net` de train/t09b_capacidad.ipynb con profundo=True, sin skip, terreno ni
-    codificador profundo) con la grilla y el DEM de `st`. Con cfg["lead"] = "lineal", la de
+    codificador profundo; con cfg["arq"] = "atn", `enc2` es la `Atencion` de train/t09k_especialistas.ipynb) con la grilla y el DEM de `st`. Con cfg["lead"] = "lineal", la de
     train/t09d_lead.ipynb: un canal más de entrada con la hora desde el inicio del WRF (h/23). Pesos sin cargar. Mismas claves de
     state_dict que la red del notebook. El dropout no actúa al predecir.
     """
@@ -146,6 +149,7 @@ def construir_red_residuo(st, cfg):
     if lead not in ("ciclica", "lineal"):
         raise ModeloNoDisponible(f"La configuración del manifiesto no es la variante residuo_crudo_profundo: lead={lead!r}.")
     nh = 2 if lead == "ciclica" else 3
+    atencion = cfg.get("arq") == "atn"
     w, bloques, p = int(cfg["w"]), [int(d) for d in cfg["bloques"]], float(cfg.get("dropout", 0.0))
     grid, dem_n = _grilla_y_dem(st)
 
@@ -159,6 +163,20 @@ def construir_red_residuo(st, cfg):
         def forward(self, x):
             return F.gelu(x + F.dropout2d(self.f(x), self.p, self.training))
 
+    class Atencion(nn.Module):
+        """Copia de `Atencion` de train/t09k_especialistas.ipynb: autoatención entre las 221 posiciones GFS."""
+
+        def __init__(self, w, dropout=0.1, capas=2, cabezas=4):
+            super().__init__()
+            self.pos = nn.Parameter(torch.zeros(1, 17 * 13, w))
+            capa = nn.TransformerEncoderLayer(w, cabezas, 2 * w, dropout, activation="gelu", batch_first=True,
+                                              norm_first=True)
+            self.capas = nn.TransformerEncoder(capa, capas, enable_nested_tensor=False)
+
+        def forward(self, x):                        # (B,w,17,13)
+            z = self.capas(x.flatten(2).transpose(1, 2) + self.pos)
+            return z.transpose(1, 2).reshape(x.shape)
+
     class NetResiduo(nn.Module):
         """Copia de `Net` del notebook (profundo=True); GRID y DEM pasan a buffers no persistentes."""
 
@@ -166,6 +184,8 @@ def construir_red_residuo(st, cfg):
             super().__init__()
             self.enc = nn.Sequential(nn.Conv2d(4 * 3 + nh, w, 3, padding=1), nn.GELU(),
                                      nn.Conv2d(w, w, 3, padding=1), nn.GELU())
+            if atencion:
+                self.enc2 = Atencion(w, p)
             self.static = nn.Parameter(torch.zeros(1, 8, 70, 35))
             self.dec = nn.Sequential(nn.Conv2d(w + 9, w, 3, padding=1), nn.GELU(),
                                      *[Bloque(w, d, p) for d in bloques], nn.Conv2d(w, 4, 1))
@@ -184,7 +204,10 @@ def construir_red_residuo(st, cfg):
             if lead == "lineal":                     # el WRF se reinicia a las 00 UTC: h/23 separa 23 de 00
                 hh = torch.cat([hh, (h / 23 * 2 - 1)[:, None]], 1)
             hh = hh[..., None, None].expand(B, nh, 17, 13)
-            f = self.interpolar(self.enc(torch.cat([x, hh], 1)))
+            f = self.enc(torch.cat([x, hh], 1))
+            if atencion:
+                f = self.enc2(f)
+            f = self.interpolar(f)
             f = torch.cat([f, self.dem.expand(B, -1, -1, -1), self.static.expand(B, -1, -1, -1)], 1)
             return self.dec(f).permute(0, 2, 3, 1)  # (B,70,35,4) anomalía normalizada (sin el término base)
 
@@ -245,13 +268,22 @@ def construir_red_unet(st, cfg):
 
 
 def construir_red_miembro(st, cfg):
-    """Red de un miembro de la variante residuo_crudo_profundo según cfg["arq"] (sin campo: la red residual)."""
+    """Red de un miembro de la variante residuo_crudo_profundo según cfg["arq"] (sin campo o "atn": la red residual)."""
     arq = cfg.get("arq", "residual")
     if arq == "unet":
         return construir_red_unet(st, cfg)
-    if arq == "residual":
+    if arq in ("residual", "atn"):
         return construir_red_residuo(st, cfg)
     raise ModeloNoDisponible(f"Arquitectura desconocida en el manifiesto del modelo: arq={arq!r}.")
+
+
+def variables_de(cfg):
+    """Índices (0 RH, 1 T, 2 U, 3 V) a los que aporta un miembro: cfg["vars"]; sin campo, las cuatro."""
+    v = cfg.get("vars", [0, 1, 2, 3])
+    if (not isinstance(v, list) or not v or any(type(i) is not int or not 0 <= i < 4 for i in v)
+            or len(set(v)) != len(v)):
+        raise ModeloNoDisponible(f"El campo vars de una configuración del manifiesto no es válido: {v!r}.")
+    return v
 
 
 def leer_manifiesto(ruta=None):
@@ -278,6 +310,11 @@ def leer_manifiesto(ruta=None):
             raise ModeloNoDisponible(f"Un miembro de {ruta.name} no tiene archivo o SHA-256: {x}.")
         if variante == "residuo_crudo_profundo" and x.get("configuracion") not in m.get("configuraciones", {}):
             raise ModeloNoDisponible(f"El miembro {x['archivo']} no tiene su configuración en {ruta.name}.")
+    configs = m.get("configuraciones", {}) if variante == "residuo_crudo_profundo" else {}
+    cubiertas = {i for x in m["miembros"] for i in variables_de(configs.get(x.get("configuracion"), {}))}
+    if len(cubiertas) < 4:
+        sin = ", ".join(n for i, n in enumerate(("RH", "T", "U", "V")) if i not in cubiertas)
+        raise ModeloNoDisponible(f"Ningún miembro de {ruta.name} predice: {sin}.")
     m["_estadisticas"] = _ruta_en_models(m.get("estadisticas") or ESTADISTICAS_POR_DEFECTO[variante])
     return m
 
@@ -327,7 +364,7 @@ def _cargar():
     stats = {k: est[k].astype(np.float32) for k in ("mu_x", "sd_x", "clim", "anom_sd")}
     _comprobar_normalizacion(stats, m)
     st = cargar_static()
-    modelos = []
+    modelos, mascaras = [], []
     for x, ruta in zip(m["miembros"], rutas):
         if m["variante"] == "starter":
             red = construir_red(st)
@@ -336,7 +373,10 @@ def _cargar():
         red.load_state_dict(torch.load(ruta, map_location="cpu", weights_only=True))
         red.eval()
         modelos.append(red)
-    return torch, m["variante"], modelos, stats
+        mascara = torch.zeros(4)
+        mascara[variables_de(m["configuraciones"][x["configuracion"]] if m["variante"] != "starter" else {})] = 1
+        mascaras.append(mascara)
+    return torch, m["variante"], modelos, stats, mascaras
 
 
 def predecir(Xw, horas_utc, lote=64):
@@ -345,9 +385,10 @@ def predecir(Xw, horas_utc, lote=64):
                 (RH %, T K, U m/s, V m/s); fila 0 = norte.
     horas_utc : (N,) hora UTC (0–23) de cada ventana.
     Devuelve  : (N, 70, 35, 4) en unidades físicas; fila 0 = sur (como Y en Kaggle).
-                Media de los miembros del manifiesto, cada uno con la HR recortada a 0–100 %.
+                Media por variable de los miembros del manifiesto que la predicen, cada uno con la HR
+                recortada a 0–100 %.
     """
-    torch, variante, modelos, s = _cargar()
+    torch, variante, modelos, s, mascaras = _cargar()
     Xw = np.asarray(Xw, dtype=np.float32)
     h_all = np.asarray(horas_utc, dtype=np.int64)
     if Xw.ndim != 5 or Xw.shape[1:] != (3, 17, 13, 4):
@@ -367,14 +408,14 @@ def predecir(Xw, horas_utc, lote=64):
                 gfs = torch.from_numpy(Xw[i:i + lote, -1]).permute(0, 3, 1, 2)
                 base = (modelos[0].interpolar(gfs).permute(0, 2, 3, 1) - clim[h]) / asd
             suma = 0
-            for red in modelos:
+            for red, mascara in zip(modelos, mascaras):
                 anom = red(x, h.float())
                 if base is not None:
                     anom = anom + base
                 Y = clim[h] + anom * asd
                 Y[..., 0] = Y[..., 0].clamp(0, 100)    # HR en %, por miembro (como en Kaggle)
-                suma = suma + Y
-            salida.append((suma / len(modelos)).numpy())
+                suma = suma + Y * mascara
+            salida.append((suma / sum(mascaras)).numpy())
     return np.concatenate(salida)
 
 
@@ -382,7 +423,7 @@ def medir_24h(repeticiones=3):
     """Segundos (mejor de `repeticiones`) para predecir 24 horas en CPU, con entrada típica."""
     import time
 
-    _, _, _, s = _cargar()
+    s = _cargar()[3]
     rng = np.random.default_rng(0)
     Xw = (s["mu_x"] + s["sd_x"] * rng.standard_normal((24, 3, 17, 13, 4))).astype(np.float32)
     horas = np.arange(24)
@@ -396,5 +437,5 @@ def medir_24h(repeticiones=3):
 
 
 if __name__ == "__main__":
-    _, variante, modelos, _ = _cargar()
+    _, variante, modelos, _, _ = _cargar()
     print(f"predecir() en CPU · {variante}, {len(modelos)} miembro(s) · 24 horas: {medir_24h():.3f} s")

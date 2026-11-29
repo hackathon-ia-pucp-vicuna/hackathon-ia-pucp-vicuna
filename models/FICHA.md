@@ -2,9 +2,42 @@
 
 Equipo Vicuña · Hackathon IA PUCP 2026. Reducción de escala espacial: del GFS (~27 km) a lo que daría WRF (3 km) en la Cordillera Blanca.
 
-## Producto desde el 28 nov: mezcla de 30 (envío 0.50332)
+## Producto: mezcla de 11 grupos (envío 0.50794)
 
-`models/modelo.json` lista **30 miembros**, 5 semillas de cada configuración. La salida es su media simple, cada uno con la HR recortada a 0–100 %.
+`models/modelo.json` lista **65 miembros** en 11 grupos de igual peso, 5 semillas cada uno: los 8 de la mezcla anterior (abajo), `esp40`, `atn40` y `atn96`, todos de la misma variante. Cada miembro recorta la HR a 0–100 % y la media es **por variable**: `esp40` está formado por las redes `rt40` (solo RH y T) y `uv40` (solo U y V), así que cada variable promedia 55 salidas.
+
+| Archivos en `ensamble/` | Configuración | Origen |
+|---|---|---|
+| `rt40_s*`, `uv40_s*` | como `rt` y `uv`, con 40 épocas | `train/t09m_epocas_ancho.ipynb` |
+| `atn40_s*` | como `atn`, con 40 épocas | `train/t09m_epocas_ancho.ipynb` |
+| `atn96_s*` | como `atn`, con ancho 96 | `train/t09m_epocas_ancho.ipynb` |
+
+- **Envío del producto:** `submission_m_cpu.csv`, 29 nov, público **0.50794**. Referencia de Kaggle: **59117988**. Se calculó en CPU con `app/predict.predecir()` y los pesos de este manifiesto (los nuevos, de Kaggle `johancg04/vicuna-t09m-epocas-ancho` v1). El envío anterior, **59110967** (`submission_m.csv`, mismo público), usa los mismos pesos calculados en la GPU de Kaggle.
+- **Validación de la mezcla** (corte temporal): A **0.49670**, B **0.49996** (mezcla de 8 grupos: 0.49366 y 0.49832). Los pesos publicados se reentrenaron con todos los datos: no tienen validación propia.
+- **Normalización:** la misma de antes (todas las horas); `estadisticas_ensamble.npz` no cambia (diferencia 0.0 frente a las de los cuatro grupos nuevos).
+- **Tamaño:** **144.5 MB** los 65 (144,531,935 bytes); cada archivo pesa menos de 100 MB.
+- **Reproducción con `predecir()`** (29 nov, Docker, torch 2.5.1+cpu, 2 CPU): las **646,800 filas** del envío 59117988, diferencia máxima **0.0005** en RH, T, U y V (redondeo a 3 decimales). Frente al envío 59110967 (GPU) la diferencia máxima es RH 0.00292, T 0.00086, U 0.00102, V 0.00109, y RH superaba el límite de 0.002 de T50: en una muestra de 2,400 filas, los grupos sin atención difieren como máximo 0.0006 y los tres con atención hasta 0.0099 en RH (`atn40`) entre la GPU de Kaggle y la CPU; la causa en la GPU no se ha determinado. Paridad app/notebook con los 65 pesos en CPU: 0.0.
+- **Tiempo y memoria** (29 nov, Intel i9-9880H, Docker, 2 CPU y 2 hilos, mediana de 5, alternando): 24 h en **26.6 y 30.1 s** con 65 miembros frente a 15.8 y 17.8 s con 45; pico 630–647 MB frente a 581–586 MB (sin Streamlit). App (`AppTest`, Open-Meteo en vivo, equipo frenado al 37–47 %): primera carga 33.3 s, 0 excepciones y 0 errores en las tres localidades, 0.06 s o menos con caché. Falta medirlo en el servidor final (T47).
+
+## Mezcla de 8 grupos (envío 0.50506, producto anterior; historial)
+
+`models/modelo.json` lista **45 miembros** en 8 grupos de igual peso, 5 semillas cada uno: los 6 de la mezcla de 30 (abajo), `esp` y `atn`, todos de la misma variante. Cada miembro recorta la HR a 0–100 % y la media es **por variable**: `esp` está formado por las redes `rt` (aportan solo RH y T) y `uv` (solo U y V), así que cada variable promedia 40 salidas.
+
+| Archivos en `ensamble/` | Configuración | Origen |
+|---|---|---|
+| `rt_s*`, `uv_s*` | `lead` con la pérdida y el aporte solo en RH y T, o en U y V | `train/t09k_especialistas.ipynb` |
+| `atn_s*` | `lead` con dos capas de atención sobre la grilla GFS (17×13) | `train/t09k_especialistas.ipynb` |
+
+- **Envío:** `submission_k.csv`, 28 nov, público **0.50506**. Referencia de Kaggle: **59069276**. Kaggle `johancg04/vicuna-t09k-especialistas` v3.
+- **Validación de la mezcla** (corte temporal): A **0.49366**, B **0.49832** (mezcla de 30: 0.49150 y 0.49631). Los pesos publicados se reentrenaron con todos los datos: no tienen validación propia.
+- **Normalización:** la misma de antes (todas las horas); `estadisticas_ensamble.npz` no cambia.
+- **Tamaño:** **97.6 MB** los 45 (97,619,645 bytes); la mezcla de 30 pesaba 71.7 MB.
+- **Reproducción con `predecir()`** (28 nov, Docker, torch 2.5.1+cpu): las **646,800 filas** del CSV enviado, diferencia máxima RH 0.00136, T 0.00090, U 0.00094, V 0.00093 (media 0.00029 o menos); el límite de T50 es 0.002. El CSV tiene doble redondeo a 3 decimales. En la red con atención, la GPU de Kaggle difiere de la CPU hasta 0.007 en RH (grupo `atn` solo, muestra de 2,400 filas); la CPU coincide con un cálculo en doble precisión (máximo 0.00006). La causa en la GPU no se ha determinado. Paridad app/notebook con los 45 pesos en CPU: menor que 1e-5.
+- **Tiempo de 24 h en CPU** (28 nov, Intel i9-9880H, Docker): limitado a 2 CPU y con el equipo frenado por temperatura (45–54 % de velocidad), 45 miembros tardan **25.0 y 21.2 s** frente a 18.6 y 14.8 s con 30, medidos en pares seguidos (mediana de 3): entre 1.34 y 1.43 veces más. No es comparable con las cifras en reposo de abajo. Pico de memoria: unos 550 MB. App (Streamlit, `AppTest`, Open-Meteo en vivo, 4 CPU, equipo frenado): primera carga 41.2 s, 0 excepciones y 0 errores en las tres localidades; con la caché llena, 0.11 s o menos. Falta medirlo en el servidor final (T47).
+
+## Mezcla de 30 (envío 0.50332, producto del 28 nov; historial)
+
+30 miembros, 5 semillas de cada configuración; siguen dentro de la mezcla actual. La salida es su media simple, cada uno con la HR recortada a 0–100 %.
 
 | Archivos en `ensamble/` | Configuración | Origen |
 |---|---|---|

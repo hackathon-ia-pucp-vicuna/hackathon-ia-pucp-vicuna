@@ -1,10 +1,10 @@
 """
-Pesos del ensamble del producto en models/ (T50 · HU-09): mezcla de 30, envío del 27 nov (público 0.50332).
+Pesos del ensamble del producto en models/ (T50 · HU-09): mezcla de 11 grupos, envío del 29 nov (público 0.50794).
 
-- El manifiesto models/modelo.json lista 30 miembros y sus SHA-256 coinciden con los archivos.
+- El manifiesto models/modelo.json lista 65 miembros y sus SHA-256 coinciden con los archivos.
 - `generar_estadisticas.py --ensamble` usa todas las horas y se compara con la normalización del manifiesto.
-- Con la data oficial: la inferencia del propio notebook de entrenamiento (train/t09h_diversidad.ipynb, que
-  también construye r1, r2 y lead), con los 30 pesos en CPU, reproduce una muestra fija de 2,400 filas del CSV enviado (24 horas de test).
+- Con la data oficial: la inferencia del propio notebook de entrenamiento (train/t09m_epocas_ancho.ipynb, que
+  también construye las redes de las rondas anteriores), con los 65 pesos en CPU, reproduce una muestra fija de 2,400 filas del CSV enviado (24 horas de test).
 
 La app (app/predict.predecir()) se prueba aparte: paridad en tests/test_paridad.py y la misma muestra en
 tests/test_predecir_ensamble.py (T49).
@@ -27,8 +27,8 @@ import generar_estadisticas as generador  # noqa: E402
 import validacion  # noqa: E402
 
 MANIFIESTO = RAIZ / "models" / "modelo.json"
-NOTEBOOK = RAIZ / "train" / "t09h_diversidad.ipynb"
-MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla30_muestra.json"
+NOTEBOOK = RAIZ / "train" / "t09m_epocas_ancho.ipynb"
+MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla65_muestra.json"
 DATA = RAIZ / "data"
 TOLERANCIA_ENVIO = 0.002            # criterio de T50, por variable
 
@@ -37,12 +37,12 @@ def manifiesto():
     return json.loads(MANIFIESTO.read_text(encoding="utf-8"))
 
 
-def test_el_manifiesto_lista_treinta_miembros_con_su_sha():
+def test_el_manifiesto_lista_los_miembros_del_envio_con_su_sha():
     m = manifiesto()
-    assert m["envio"]["publico"] == 0.50332
+    assert m["envio"]["publico"] == 0.50794
     assert m["variante"] == "residuo_crudo_profundo"
-    assert len(m["miembros"]) == 30
-    assert len({x["archivo"] for x in m["miembros"]}) == 30
+    assert len(m["miembros"]) == 65
+    assert len({x["archivo"] for x in m["miembros"]}) == 65
     for x in m["miembros"]:
         ruta = RAIZ / "models" / x["archivo"]
         assert hashlib.sha256(ruta.read_bytes()).hexdigest() == x["sha256"], x["archivo"]
@@ -54,6 +54,13 @@ def test_el_manifiesto_lista_treinta_miembros_con_su_sha():
     assert {k for k in c3 if c2.get(k) != c3[k]} == {"lead"} and c3["lead"] == "lineal"
     # miembros de diversidad: cada uno cambia una sola cosa respecto de lead
     for nombre, cambio in (("ancho96", {"w": 96}), ("ep40", {"epocas": 40}), ("unet", {"arq": "unet", "w": 48})):
+        assert m["configuraciones"][nombre] == {**c3, **cambio}, nombre
+    # t09k: especialistas (pérdida y aporte solo en sus variables) y atención sobre la grilla GFS
+    for nombre, cambio in (("rt", {"vars": [0, 1]}), ("uv", {"vars": [2, 3]}), ("atn", {"arq": "atn"})):
+        assert m["configuraciones"][nombre] == {**c3, **cambio}, nombre
+    # t09m: especialistas y atención a 40 épocas, y atención de ancho 96
+    for nombre, cambio in (("rt40", {"epocas": 40, "vars": [0, 1]}), ("uv40", {"epocas": 40, "vars": [2, 3]}),
+                           ("atn40", {"epocas": 40, "arq": "atn"}), ("atn96", {"w": 96, "arq": "atn"})):
         assert m["configuraciones"][nombre] == {**c3, **cambio}, nombre
 
 
@@ -100,7 +107,7 @@ def test_con_la_data_real_la_normalizacion_coincide(tmp_path):
 
 
 def inferencia_del_notebook():
-    """Celdas de la red y de la inferencia de train/t09h_diversidad.ipynb, ejecutadas tal cual en CPU."""
+    """Celdas de la red y de la inferencia de train/t09m_epocas_ancho.ipynb, ejecutadas tal cual en CPU."""
     torch = pytest.importorskip("torch")
     pd = pytest.importorskip("pandas")
     import torch.nn as nn
@@ -121,7 +128,7 @@ def inferencia_del_notebook():
 
 
 @pytest.mark.skipif(bool(faltan_archivos()), reason="sin la data oficial (no va al repo)")
-def test_los_treinta_pesos_reproducen_la_muestra_del_envio(tmp_path):
+def test_los_pesos_reproducen_la_muestra_del_envio(tmp_path):
     torch, ns = inferencia_del_notebook()
     m = manifiesto()
     est = np.load(generador.generar_ensamble(ruta_salida=tmp_path / "e.npz"))
@@ -140,16 +147,21 @@ def test_los_treinta_pesos_reproducen_la_muestra_del_envio(tmp_path):
     sel = np.array([pos[h] for h in horas_muestra])
 
     claves = ("skip", "terreno", "profundo", "w", "bloques", "enc_prof", "dropout", "lags")
-    suma = 0
+    suma, cuenta = 0, np.zeros(4)
     for x in m["miembros"]:
         cfg = m["configuraciones"][x["configuracion"]]
         if cfg.get("arq") == "unet":
             red = ns["UNet"](w=cfg["w"], dropout=cfg["dropout"], lags=cfg["lags"])
         else:
             red = ns["Net"](**{k: cfg[k] for k in claves}, lead=cfg.get("lead", "ciclica"))
+            if cfg.get("arq") == "atn":
+                red.enc2 = ns["Atencion"](cfg["w"], cfg["dropout"])
         red.load_state_dict(torch.load(RAIZ / "models" / x["archivo"], map_location="cpu", weights_only=True))
-        suma = suma + ns["predecir_lote"](red, D, W[sel], tte[sel])
-    P = suma / len(m["miembros"])
+        mascara = np.isin(np.arange(4), cfg.get("vars", [0, 1, 2, 3]))   # especialistas: solo sus variables
+        suma = suma + ns["predecir_lote"](red, D, W[sel], tte[sel]) * mascara
+        cuenta += mascara
+    assert cuenta.tolist() == [55.0] * 4                                 # 11 grupos × 5 semillas por variable
+    P = suma / cuenta
 
     k = {h: j for j, h in enumerate(horas_muestra)}
     obtenido = np.array([P[k[i[:10]], int(i.split("_")[1]), int(i.split("_")[2])] for i in ids])
