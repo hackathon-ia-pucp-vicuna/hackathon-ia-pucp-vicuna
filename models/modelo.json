@@ -1,6 +1,6 @@
 {
- "descripcion": "Ensamble del envío submission_m.csv (29 nov 2026, público 0.50794): 11 grupos de igual peso (r1, r2, lead, ancho96, ep40, unet, esp, atn, esp40, atn40 y atn96), 5 semillas cada uno, 65 miembros, cada uno con la HR recortada a 0–100. La media es por variable: esp son las redes rt (solo RH y T) y uv (solo U y V), y esp40 son rt40 y uv40. Pesos entrenados con todos los datos de train.npz: no tienen validación propia; la mezcla valida 0.49670 (A) y 0.49996 (B).",
- "envio_kaggle": 59110967,
+ "descripcion": "Ensamble del envío submission_m_cpu.csv (29 nov 2026, público 0.50794), calculado en CPU con predecir(): 11 grupos de igual peso (r1, r2, lead, ancho96, ep40, unet, esp, atn, esp40, atn40 y atn96), 5 semillas cada uno, 65 miembros, cada uno con la HR recortada a 0–100. La media es por variable: esp son las redes rt (solo RH y T) y uv (solo U y V), y esp40 son rt40 y uv40. Pesos entrenados con todos los datos de train.npz: no tienen validación propia; la mezcla valida 0.49670 (A) y 0.49996 (B).",
+ "envio_kaggle": 59117988,
  "notebook": [
   "train/t09b_capacidad.ipynb (r1, r2)",
   "train/t09d_lead.ipynb (lead)",
@@ -717,10 +717,10 @@
   }
  ],
  "envio": {
-  "archivo": "submission_m.csv",
+  "archivo": "submission_m_cpu.csv",
   "publico": 0.50794,
   "fecha": "2026-11-29",
-  "nota": "Referencia tomada de `kaggle competitions submissions`.",
-  "anterior": 59069276
+  "nota": "Referencia tomada de `kaggle competitions submissions`. El CSV se calculó en CPU con app/predict.predecir(); 59110967 son los mismos pesos calculados en la GPU de Kaggle.",
+  "anterior": 59110967
  }
 }

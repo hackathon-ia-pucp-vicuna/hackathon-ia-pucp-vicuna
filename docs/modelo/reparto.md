@@ -2,7 +2,7 @@
 
 Meta: entrar al top 5 del público, que pide unos +0.004 de validación sobre la referencia vigente. Congelamiento del modelo: 2 dic (T47).
 
-**Referencia vigente:** mezcla de 11 grupos, 65 modelos (envío 59110967, público 0.50794), validación A 0.49670 y B 0.49996. Se actualiza aquí cuando entre un envío que la mejore en validación.
+**Referencia vigente:** mezcla de 11 grupos, 65 modelos (envíos 59110967 y 59117988, público 0.50794), validación A 0.49670 y B 0.49996. Se actualiza aquí cuando entre un envío que la mejore en validación.
 
 ## Cómo se trabaja
 - Cada integrante corre en **su** cuenta de Kaggle y con **su** cuota de GPU. Ningún experimento se repite entre cuentas.
