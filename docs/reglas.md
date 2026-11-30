@@ -65,7 +65,7 @@ Las dudas de data o reglas van al grupo de participantes (no a los mentores). An
 
 Cada integrante confirma en el PR de T45 (o en un comentario) que leyó las bases completas, versión 1.3.
 
-- [ ] @johancg04
+- [x] @johancg04 (en la descripción del PR, 28 nov)
 - [x] @lalo-dev8 (autor, 26 nov)
 - [ ] @DuDu-0912
 - [ ] @maxrodev
