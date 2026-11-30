@@ -13,7 +13,7 @@ Este repositorio es **público**: no escribir aquí secretos, claves ni datos de
 - Orientación: en X (GFS) la fila 0 es el **norte**; en Y y DEM la fila 0 es el **sur**; columna 0 = oeste. Tiempos en UTC (Lima = UTC−5). Hay huecos de horas: revisar `times`.
 - Validación **siempre con corte temporal** (últimas dos semanas de junio). Nunca split aleatorio.
 - `score = 1 − (RMSE_RH/25.360 + RMSE_T/2.0652 + RMSE_U/2.6776 + RMSE_V/2.0876)/4`. Envío: CSV `id,RH,T,U,V`, `id = YYYYMMDDHH_fila_col`, horas 00,03,…,21 UTC.
-- Cupo de Kaggle: **5 envíos por día** (confirmado en la pantalla de envío). Se eligen 2 submissions finales.
+- Cupo de Kaggle: **10 envíos por día** (`maxDailySubmissions: 10` en la API de Kaggle y contador "0 / 10 used" de la pantalla de envío, verificados el 26 nov). Tope interno: 2 por día, y solo Johan sube, con aprobación. Se eligen 2 submissions finales.
 - Línea base: 0.42782 en el leaderboard público (starter, 25 épocas).
 
 ## 3. Reglas que descalifican (nunca romperlas)
@@ -72,7 +72,7 @@ Open-Meteo (GFS) → gfs_forecast.py (caché) → ventanas t-2,t-1,t → predict
 - Regla para dependencias: no instalar nada que no se necesite ahora; anotar licencia en `docs/licencias.md`; versiones fijas en el `requirements`.
 
 ## 6. Flujo de trabajo
-- Plan y tablero: GitHub Projects "Vicuña · Hackathon IA PUCP"; las tareas T01…T48 están en `specs/001-producto/tasks.md` y las historias de usuario (HU) en `specs/001-producto/historias-usuario.md`.
+- Plan y tablero: GitHub Projects "Vicuña · Hackathon IA PUCP"; las tareas T01…T50 están en `specs/001-producto/tasks.md` y las historias de usuario (HU) en `specs/001-producto/historias-usuario.md`.
 - Producto: spec → plan → tareas → PRs pequeños. Una etapa por mensaje, con aprobación humana.
 - Modelo: hipótesis → cambio mínimo → métrica local (corte temporal) → registrar en `docs/modelo/experimentos.md` → solo entonces un envío a Kaggle. No ajustar al leaderboard público.
 - Cada tarea enlaza una HU y tiene criterios de aceptación. **Ninguna tarea pasa a Done si no cumple todos sus criterios**: el PR los lista marcados y los verifica una persona distinta a quien hizo la tarea.
