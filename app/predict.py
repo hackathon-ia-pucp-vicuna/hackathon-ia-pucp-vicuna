@@ -5,8 +5,10 @@ Usa la MISMA red y los MISMOS pesos que la submission de Kaggle. Qué pesos se c
 `models/modelo.json` (el manifiesto): variante de red, miembros con su SHA-256, normalización de
 referencia y archivo de estadísticas. La salida es la media de los miembros, cada uno con la HR
 recortada a 0–100.
-La media es por variable: un miembro con cfg["vars"] (índices de RH, T, U, V) aporta solo a esas
+La media es por variable: un miembro con cfg["vars"] (índices de RH, T, U, V) aportan solo a esas
 variables, como los especialistas de train/t09k_especialistas.ipynb y train/t09m_epocas_ancho.ipynb.
+Con el campo "lineal_00" del manifiesto, a las 00 UTC la salida es
+(1 - peso) * ensamble + peso * modelo lineal del GFS de la hora t (train/lineal_00utc.py).
 
 Variantes que se pueden construir (copias de las redes de los notebooks; `tests/test_paridad.py`
 comprueba que dan la misma salida que la red del notebook):
@@ -22,7 +24,9 @@ Archivos que necesita (ninguno se genera desde aquí):
                             referencia trae mu_x, sd_x, anom_sd y, opcional, clim_media (media de clim por variable)
   models/<miembros>.pt      state_dict de cada miembro (T03, T50)
   models/<estadisticas>.npz mu_x, sd_x, clim (24,70,35,4), anom_sd; no va al repo, se genera con
-                            `python train/generar_estadisticas.py` (línea base) o con `--ensamble` (T50)
+                            `python train/generar_estadisticas.py` (línea base) o con `--ensamble` (T50);
+                            con "lineal_00", además lineal00_mu, lineal00_sd y lineal00_media
+  models/lineal00.pt        pesos W (884, 2450, 4) del modelo lineal de las 00 UTC (solo con "lineal_00")
   data/static.npz           DEM y grillas de la competencia (se baja de Kaggle; no va al repo)
 
 Medir el tiempo en CPU para 24 horas (con los archivos reales):
@@ -310,6 +314,16 @@ def leer_manifiesto(ruta=None):
             raise ModeloNoDisponible(f"Un miembro de {ruta.name} no tiene archivo o SHA-256: {x}.")
         if variante == "residuo_crudo_profundo" and x.get("configuracion") not in m.get("configuraciones", {}):
             raise ModeloNoDisponible(f"El miembro {x['archivo']} no tiene su configuración en {ruta.name}.")
+    lin = m.get("lineal_00")
+    if lin is not None:
+        peso = lin.get("peso")
+        if (variante != "residuo_crudo_profundo" or not lin.get("archivo") or len(lin.get("sha256", "")) != 64
+                or type(peso) not in (int, float) or not 0 < peso <= 1):
+            raise ModeloNoDisponible(f"El campo lineal_00 de {ruta.name} no es válido: necesita archivo, sha256 y un "
+                                     "peso mayor que 0 y hasta 1, en la variante residuo_crudo_profundo.")
+        faltan = [k for k, n in (("mu_media", 4), ("sd", 4), ("media_media", 4)) if len(lin.get(k, [])) != n]
+        if faltan:
+            raise ModeloNoDisponible(f"Al campo lineal_00 de {ruta.name} le faltan: {', '.join(faltan)}.")
     configs = m.get("configuraciones", {}) if variante == "residuo_crudo_profundo" else {}
     cubiertas = {i for x in m["miembros"] for i in variables_de(configs.get(x.get("configuracion"), {}))}
     if len(cubiertas) < 4:
@@ -333,6 +347,43 @@ def _comprobar_miembro(x):
 def media_clim(clim):
     """Media de la climatología por variable (4 números): huella de `clim` que guarda el manifiesto."""
     return np.asarray(clim, np.float64).reshape(-1, 4).mean(0)
+
+
+def huellas_lineal_00(est):
+    """Números por variable de mu, sd y media del modelo lineal que guarda el manifiesto."""
+    return {"mu_media": media_clim(est["lineal00_mu"]), "sd": np.asarray(est["lineal00_sd"], np.float64),
+            "media_media": media_clim(est["lineal00_media"])}
+
+
+def _cargar_lineal_00(torch, m, est):
+    """Pesos y estadísticas del modelo lineal de las 00 UTC, comprobados contra el manifiesto; None sin él."""
+    lin = m.get("lineal_00")
+    if lin is None:
+        return None
+    claves = ("lineal00_mu", "lineal00_sd", "lineal00_media")
+    faltan = [k for k in claves if k not in est.files]
+    if faltan:
+        raise ModeloNoDisponible(f"A las estadísticas ({m['_estadisticas'].name}) les faltan: {', '.join(faltan)}. "
+                                 f"Genéralas de nuevo con: {COMO_GENERAR[m['variante']]}")
+    stats = {k: est[k].astype(np.float32) for k in claves}
+    for k, v in huellas_lineal_00(stats).items():
+        # atol: el residuo medio de una variable puede estar cerca de 0
+        if not np.allclose(v, lin[k], rtol=TOLERANCIA_NORMALIZACION, atol=TOLERANCIA_NORMALIZACION):
+            raise ModeloNoDisponible(
+                f"Las estadísticas ({m['_estadisticas'].name}) no coinciden con lineal_00 del manifiesto en {k}. "
+                f"Genéralas de nuevo con: {COMO_GENERAR[m['variante']]}")
+    W = torch.load(_comprobar_miembro(lin), map_location="cpu", weights_only=True)["W"]
+    return {"W": W, "peso": float(lin["peso"]),
+            **{k.split("_")[1]: torch.from_numpy(v) for k, v in stats.items()}}
+
+
+def _salida_lineal_00(torch, lin, interpolado, gfs):
+    """(N,70,35,4) en unidades físicas: GFS interpolado + residuo medio + parte lineal en todo el campo GFS."""
+    F = ((gfs - lin["mu"]) / lin["sd"]).reshape(len(gfs), -1) / np.sqrt(lin["mu"].numel())
+    resto = torch.einsum("nf,fpv->npv", F, lin["W"]).reshape(len(gfs), 70, 35, 4)
+    Y = interpolado + lin["media"] + resto
+    Y[..., 0] = Y[..., 0].clamp(0, 100)
+    return Y
 
 
 def _comprobar_normalizacion(est, m):
@@ -376,7 +427,7 @@ def _cargar():
         mascara = torch.zeros(4)
         mascara[variables_de(m["configuraciones"][x["configuracion"]] if m["variante"] != "starter" else {})] = 1
         mascaras.append(mascara)
-    return torch, m["variante"], modelos, stats, mascaras
+    return torch, m["variante"], modelos, stats, mascaras, _cargar_lineal_00(torch, m, est)
 
 
 def predecir(Xw, horas_utc, lote=64):
@@ -386,9 +437,10 @@ def predecir(Xw, horas_utc, lote=64):
     horas_utc : (N,) hora UTC (0–23) de cada ventana.
     Devuelve  : (N, 70, 35, 4) en unidades físicas; fila 0 = sur (como Y en Kaggle).
                 Media por variable de los miembros del manifiesto que la predicen, cada uno con la HR
-                recortada a 0–100 %.
+                recortada a 0–100 %. Con "lineal_00" en el manifiesto, las ventanas de las 00 UTC mezclan
+                esa media con el modelo lineal del GFS de t.
     """
-    torch, variante, modelos, s, mascaras = _cargar()
+    torch, variante, modelos, s, mascaras, lineal = _cargar()
     Xw = np.asarray(Xw, dtype=np.float32)
     h_all = np.asarray(horas_utc, dtype=np.int64)
     if Xw.ndim != 5 or Xw.shape[1:] != (3, 17, 13, 4):
@@ -415,7 +467,14 @@ def predecir(Xw, horas_utc, lote=64):
                 Y = clim[h] + anom * asd
                 Y[..., 0] = Y[..., 0].clamp(0, 100)    # HR en %, por miembro (como en Kaggle)
                 suma = suma + Y * mascara
-            salida.append((suma / sum(mascaras)).numpy())
+            Y = suma / sum(mascaras)
+            if lineal is not None and (h == 0).any():
+                cero = h == 0
+                gfs = torch.from_numpy(Xw[i:i + lote, -1])[cero]
+                interpolado = modelos[0].interpolar(gfs.permute(0, 3, 1, 2)).permute(0, 2, 3, 1)
+                Y[cero] = ((1 - lineal["peso"]) * Y[cero]
+                           + lineal["peso"] * _salida_lineal_00(torch, lineal, interpolado, gfs))
+            salida.append(Y.numpy())
     return np.concatenate(salida)
 
 
@@ -437,5 +496,5 @@ def medir_24h(repeticiones=3):
 
 
 if __name__ == "__main__":
-    _, variante, modelos, _, _ = _cargar()
+    _, variante, modelos = _cargar()[:3]
     print(f"predecir() en CPU · {variante}, {len(modelos)} miembro(s) · 24 horas: {medir_24h():.3f} s")
