@@ -1,10 +1,12 @@
 """
-Pesos del ensamble del producto en models/ (T50 · HU-09): mezcla de 11 grupos, envío del 29 nov (público 0.50794).
+Pesos del ensamble del producto en models/ (T50 · HU-09): mezcla de 11 grupos más el modelo lineal de las 00 UTC,
+envío del 29 nov (público 0.50890).
 
 - El manifiesto models/modelo.json lista 65 miembros y sus SHA-256 coinciden con los archivos.
 - `generar_estadisticas.py --ensamble` usa todas las horas y se compara con la normalización del manifiesto.
 - Con la data oficial: la inferencia del propio notebook de entrenamiento (train/t09m_epocas_ancho.ipynb, que
-  también construye las redes de las rondas anteriores), con los 65 pesos en CPU, reproduce una muestra fija de 2,400 filas del CSV enviado (24 horas de test).
+  también construye las redes de las rondas anteriores), con los 65 pesos en CPU, más train/lineal_00utc.py con models/lineal00.pt a las 00 UTC, reproduce una muestra
+  fija de 2,400 filas del CSV enviado (24 horas de test).
 
 La app (app/predict.predecir()) se prueba aparte: paridad en tests/test_paridad.py y la misma muestra en
 tests/test_predecir_ensamble.py (T49).
@@ -24,11 +26,12 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "train"))
 
 import generar_estadisticas as generador  # noqa: E402
+import lineal_00utc  # noqa: E402
 import validacion  # noqa: E402
 
 MANIFIESTO = RAIZ / "models" / "modelo.json"
 NOTEBOOK = RAIZ / "train" / "t09m_epocas_ancho.ipynb"
-MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla65_muestra.json"
+MUESTRA = RAIZ / "tests" / "fixtures" / "envio_lineal00_muestra.json"
 DATA = RAIZ / "data"
 TOLERANCIA_ENVIO = 0.002            # criterio de T50, por variable
 
@@ -39,7 +42,7 @@ def manifiesto():
 
 def test_el_manifiesto_lista_los_miembros_del_envio_con_su_sha():
     m = manifiesto()
-    assert m["envio"]["publico"] == 0.50794
+    assert m["envio"]["publico"] == 0.50890
     assert m["variante"] == "residuo_crudo_profundo"
     assert len(m["miembros"]) == 65
     assert len({x["archivo"] for x in m["miembros"]}) == 65
@@ -47,6 +50,9 @@ def test_el_manifiesto_lista_los_miembros_del_envio_con_su_sha():
         ruta = RAIZ / "models" / x["archivo"]
         assert hashlib.sha256(ruta.read_bytes()).hexdigest() == x["sha256"], x["archivo"]
         assert x["configuracion"] in m["configuraciones"]
+    lin = m["lineal_00"]
+    assert (lin["hora"], lin["peso"]) == (0, 0.5)
+    assert hashlib.sha256((RAIZ / "models" / lin["archivo"]).read_bytes()).hexdigest() == lin["sha256"]
     # r1 y r2 solo difieren en el dropout, que no actúa al predecir: misma red
     c1, c2, c3 = (dict(m["configuraciones"][k]) for k in ("r1", "r2", "lead"))
     assert {k for k in c1 if c1[k] != c2[k]} == {"dropout"}
@@ -162,6 +168,13 @@ def test_los_pesos_reproducen_la_muestra_del_envio(tmp_path):
         cuenta += mascara
     assert cuenta.tolist() == [55.0] * 4                                 # 11 grupos × 5 semillas por variable
     P = suma / cuenta
+
+    lin = m["lineal_00"]                                                 # a las 00 UTC, mitad modelo lineal
+    cero = np.array([int(t[-2:]) == 0 for t in tte[sel]])
+    modelo = {k: stats[f"lineal00_{k}"] for k in ("mu", "sd", "media")}
+    modelo["W"] = torch.load(RAIZ / "models" / lin["archivo"], map_location="cpu", weights_only=True)["W"].numpy()
+    st = {k: ns["st"][k] for k in ns["st"].files}
+    P[cero] = (1 - lin["peso"]) * P[cero] + lin["peso"] * lineal_00utc.predecir_lineal(modelo, te["X"][sel[cero]], st)
 
     k = {h: j for j, h in enumerate(horas_muestra)}
     obtenido = np.array([P[k[i[:10]], int(i.split("_")[1]), int(i.split("_")[2])] for i in ids])

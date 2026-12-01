@@ -1,12 +1,13 @@
 {
- "descripcion": "Ensamble del envío submission_m_cpu.csv (29 nov 2026, público 0.50794), calculado en CPU con predecir(): 11 grupos de igual peso (r1, r2, lead, ancho96, ep40, unet, esp, atn, esp40, atn40 y atn96), 5 semillas cada uno, 65 miembros, cada uno con la HR recortada a 0–100. La media es por variable: esp son las redes rt (solo RH y T) y uv (solo U y V), y esp40 son rt40 y uv40. Pesos entrenados con todos los datos de train.npz: no tienen validación propia; la mezcla valida 0.49670 (A) y 0.49996 (B).",
- "envio_kaggle": 59117988,
+ "descripcion": "Ensamble del envío submission_m_lineal00.csv (29 nov 2026, público 0.50890): la mezcla de 11 grupos del envío 59117988 (r1, r2, lead, ancho96, ep40, unet, esp, atn, esp40, atn40 y atn96, 5 semillas cada uno, 65 miembros, media por variable, cada miembro con la HR recortada a 0–100) y, solo a las 00 UTC, mitad esa mezcla y mitad un modelo lineal del GFS de la misma hora (lineal_00, train/lineal_00utc.py). Pesos entrenados con todos los datos de train.npz: no tienen validación propia; la combinación valida +0.0008 (A) y +0.0043 (B) sobre la mezcla.",
+ "envio_kaggle": 59133404,
  "notebook": [
   "train/t09b_capacidad.ipynb (r1, r2)",
   "train/t09d_lead.ipynb (lead)",
   "train/t09h_diversidad.ipynb (ancho96, ep40, unet)",
   "train/t09k_especialistas.ipynb (rt, uv, atn)",
-  "train/t09m_epocas_ancho.ipynb (rt40, uv40, atn40, atn96)"
+  "train/t09m_epocas_ancho.ipynb (rt40, uv40, atn40, atn96)",
+  "train/lineal_00utc.py (lineal_00)"
  ],
  "kernel_kaggle": [
   "johancg04/vicuna-t09b-capacidad v2",
@@ -322,6 +323,30 @@
    282.917184,
    -0.304057,
    -0.356818
+  ]
+ },
+ "lineal_00": {
+  "archivo": "lineal00.pt",
+  "sha256": "7646f9fcd63d4f7818d49f9eddddfe2936a4b2ced29e8b3f548c11a1b1ea9012",
+  "hora": 0,
+  "peso": 0.5,
+  "mu_media": [
+   85.16197639568898,
+   287.68438624041113,
+   -0.5188989515681814,
+   1.1764365455601364
+  ],
+  "sd": [
+   10.799565315246582,
+   6.963625907897949,
+   1.6497628688812256,
+   2.4177329540252686
+  ],
+  "media_media": [
+   -1.34952688613543,
+   1.0954153939818059,
+   0.027485659458798183,
+   -0.025567624698867024
   ]
  },
  "miembros": [
@@ -717,10 +742,10 @@
   }
  ],
  "envio": {
-  "archivo": "submission_m_cpu.csv",
-  "publico": 0.50794,
+  "archivo": "submission_m_lineal00.csv",
+  "publico": 0.5089,
   "fecha": "2026-11-29",
-  "nota": "Referencia tomada de `kaggle competitions submissions`. El CSV se calculó en CPU con app/predict.predecir(); 59110967 son los mismos pesos calculados en la GPU de Kaggle.",
-  "anterior": 59110967
+  "nota": "Referencia tomada de `kaggle competitions submissions`. Filas de las 00 UTC: 0.5 * envío 59117988 + 0.5 * modelo lineal; las demás son las de 59117988.",
+  "anterior": 59117988
  }
 }

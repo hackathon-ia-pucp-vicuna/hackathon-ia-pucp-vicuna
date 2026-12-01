@@ -2,7 +2,7 @@
 
 Meta: entrar al top 5 del público, que pide unos +0.004 de validación sobre la referencia vigente. Congelamiento del modelo: 2 dic (T47).
 
-**Referencia vigente:** mezcla de 11 grupos, 65 modelos (envíos 59110967 y 59117988, público 0.50794), validación A 0.49670 y B 0.49996. Se actualiza aquí cuando entre un envío que la mejore en validación.
+**Referencia vigente:** mezcla de 11 grupos, 65 modelos (envíos 59110967 y 59117988, público 0.50794), validación A 0.49670 y B 0.49996. Se actualiza aquí cuando entre un envío que la mejore en validación. El envío 59133404 (más el modelo lineal de las 00 UTC, público 0.50890) no la reemplaza hasta que el equipo apruebe la excepción.
 
 ## Cómo se trabaja
 - Cada integrante corre en **su** cuenta de Kaggle y con **su** cuota de GPU. Ningún experimento se repite entre cuentas.
@@ -36,6 +36,7 @@ Meta: entrar al top 5 del público, que pide unos +0.004 de validación sobre la
 | Especialistas por variable (Q5) y atención (Q4) | Johan | johancg04 | aceptado | vicuna-t09k-especialistas v3 (#53) | mezcla de 8 grupos frente a la de 30: A +0.00215, B +0.00201; público 0.50506 |
 | Especialistas con atención y U-Net (Q4) | Johan | johancg04 | rechazado | vicuna-t09l-atencion-especialistas v2 (#55) | +las dos: A +0.00096, B +0.00305; no llega a +0.001 en A |
 | Más épocas y más ancho (Q4) | Johan | johancg04 | aceptado | vicuna-t09m-epocas-ancho v1 | mezcla de 11 grupos frente a la de 8: A +0.00304, B +0.00164; público 0.50794 |
+| Modelo lineal solo para las 00 UTC | Johan | johancg04 | por decidir (excepción a la regla) | sin GPU, `train/lineal_00utc.py` | mezcla de 11 grupos más lineal (peso 0.5): A +0.0008, B +0.0043; público 0.50890 |
 | Q6 ensamble final y FULL (T24) | Johan (T24) | la de cada dueño de los pesos | 1 dic | | |
 
 **GPU de Kaggle (26 nov):** Q1 v2 y Q2 v2 pasaron 5 horas en cola sin que Kaggle diera un motivo, con el cupo casi sin usar (0:29 de 30 h). Se cancelaron y se relanzaron desde la web. Q2 v3 quedó en cola mientras Q1 v3 corre: es un indicio de que la cuenta tiene un límite de una sesión de GPU a la vez. Por eso conviene lanzar de a un experimento por cuenta. La cuenta solo ofrece GPU T4 x2 y TPU v5e-8; no hay P100.

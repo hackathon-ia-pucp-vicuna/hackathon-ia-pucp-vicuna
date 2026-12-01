@@ -2,7 +2,20 @@
 
 Equipo Vicuña · Hackathon IA PUCP 2026. Reducción de escala espacial: del GFS (~27 km) a lo que daría WRF (3 km) en la Cordillera Blanca.
 
-## Producto: mezcla de 11 grupos (envío 0.50794)
+## Producto: mezcla de 11 grupos y modelo lineal de las 00 UTC (envío 0.50890)
+
+`models/modelo.json` lista los **65 miembros** de la mezcla de 11 grupos (sección siguiente) y el campo `lineal_00`: a las **00 UTC** (19:00 de Lima) la salida es **0.5 × mezcla + 0.5 × modelo lineal** del GFS de esa misma hora; en las demás horas es la mezcla sin cambios.
+
+| Archivo | Contenido | Origen |
+|---|---|---|
+| `lineal00.pt` | `W`, float32 (884 entradas, 2450 celdas, 4 variables); 34.7 MB | `train/lineal_00utc.py` (ridge sobre las 123 horas 00 UTC de `train.npz`, lambda 0.0316) |
+| `estadisticas_ensamble.npz` (**no va al repo**) | además `lineal00_mu`, `lineal00_sd`, `lineal00_media` (horas 00 UTC) | `python train/generar_estadisticas.py --ensamble` (usa también `data/static.npz`) |
+
+- **Envío del producto:** `submission_m_lineal00.csv`, 29 nov, público **0.50890**. Referencia de Kaggle: **59133404**. Anterior: 59117988 (0.50794), la mezcla sola.
+- **Validación** (corte temporal): A **0.49749**, B **0.50429** (mezcla sola: 0.49670 y 0.49996). La ganancia en A (+0.0008) **no llega** a la regla del equipo (+0.001): es una excepción. El peso 0.5 se eligió mirando A y B. Los pesos publicados (también `lineal00.pt`) se ajustaron con todos los datos: no tienen validación propia. Detalle en `docs/modelo/experimentos.md`.
+- **Reproducción:** `predecir()` en CPU (30 nov, Docker, torch 2.5.1+cpu, 2 CPU y 2 hilos) sobre las **646,800 filas** del envío 59133404: dif. máx en las 80,850 filas de las 00 UTC RH 0.00075, T 0.00077, U 0.00075, V 0.00075; en las otras 565,950, 0.0005 en las cuatro (límite de T50: 0.002). 264 horas de test en 242 s.
+
+## Mezcla de 11 grupos (envío 0.50794; base del producto)
 
 `models/modelo.json` lista **65 miembros** en 11 grupos de igual peso, 5 semillas cada uno: los 8 de la mezcla anterior (abajo), `esp40`, `atn40` y `atn96`, todos de la misma variante. Cada miembro recorta la HR a 0–100 % y la media es **por variable**: `esp40` está formado por las redes `rt40` (solo RH y T) y `uv40` (solo U y V), así que cada variable promedia 55 salidas.
 
@@ -12,7 +25,7 @@ Equipo Vicuña · Hackathon IA PUCP 2026. Reducción de escala espacial: del GFS
 | `atn40_s*` | como `atn`, con 40 épocas | `train/t09m_epocas_ancho.ipynb` |
 | `atn96_s*` | como `atn`, con ancho 96 | `train/t09m_epocas_ancho.ipynb` |
 
-- **Envío del producto:** `submission_m_cpu.csv`, 29 nov, público **0.50794**. Referencia de Kaggle: **59117988**. Se calculó en CPU con `app/predict.predecir()` y los pesos de este manifiesto (los nuevos, de Kaggle `johancg04/vicuna-t09m-epocas-ancho` v1). El envío anterior, **59110967** (`submission_m.csv`, mismo público), usa los mismos pesos calculados en la GPU de Kaggle.
+- **Envío:** `submission_m_cpu.csv`, 29 nov, público **0.50794**. Referencia de Kaggle: **59117988**. Se calculó en CPU con `app/predict.predecir()` y los pesos de este manifiesto (los nuevos, de Kaggle `johancg04/vicuna-t09m-epocas-ancho` v1). El envío anterior, **59110967** (`submission_m.csv`, mismo público), usa los mismos pesos calculados en la GPU de Kaggle.
 - **Validación de la mezcla** (corte temporal): A **0.49670**, B **0.49996** (mezcla de 8 grupos: 0.49366 y 0.49832). Los pesos publicados se reentrenaron con todos los datos: no tienen validación propia.
 - **Normalización:** la misma de antes (todas las horas); `estadisticas_ensamble.npz` no cambia (diferencia 0.0 frente a las de los cuatro grupos nuevos).
 - **Tamaño:** **144.5 MB** los 65 (144,531,935 bytes); cada archivo pesa menos de 100 MB.

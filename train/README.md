@@ -4,6 +4,7 @@
 |---|---|
 | `starter_notebook.ipynb` | Starter oficial: CNN chica con relieve (score público de la línea base: 0.42782). |
 | `plantilla_experimento.ipynb` | Plantilla para un experimento: cada quien cambia una celda y la corre en su Kaggle (cortes A y B, 2 semillas). |
+| `lineal_00utc.py` | Modelo lineal solo para las 00 UTC: cortes A y B, y `--pesos` escribe `models/lineal00.pt`. |
 | `submission_notebook.ipynb` | Notebook final reproducible: entrena el modelo y genera el `submission.csv` de la submission final (T29). |
 
 Reglas:

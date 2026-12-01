@@ -5,11 +5,12 @@ predecir() con ensamble de miembros declarado en models/modelo.json (T49 · HU-0
   falta uno, si su SHA-256 no coincide o si las estadísticas no coinciden con la normalización de referencia.
 - La salida es la media de los miembros, cada uno con la HR recortada a 0–100 (1 y 5 miembros sintéticos,
   en las dos variantes).
-- Con la data oficial: los 65 pesos del envío del producto (mezcla de 11 grupos, público 0.50794) reproducen, con predecir(), la muestra fija del CSV
+- Con la data oficial: los 65 pesos del envío del producto (mezcla de 11 grupos, público 0.50890, con el modelo lineal de las 00 UTC) reproducen, con predecir(), la muestra fija del CSV
   enviado (2,400 filas, 24 horas de test) y se mide el tiempo de 24 horas en CPU.
 
 Se ejecuta con:  pytest -q -s tests/test_predecir_ensamble.py
 """
+import hashlib
 import json
 import shutil
 import sys
@@ -25,11 +26,12 @@ sys.path.insert(0, str(RAIZ / "app"))
 sys.path.insert(0, str(RAIZ / "train"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import lineal_00utc  # noqa: E402
 import predict  # noqa: E402
 from test_paridad import CFG_RESIDUO, celda_red_residuo, entrada_tipica, escribir_manifiesto, preparar_modelo  # noqa: E402
 
 DATA = RAIZ / "data"
-MUESTRA = RAIZ / "tests" / "fixtures" / "envio_mezcla65_muestra.json"
+MUESTRA = RAIZ / "tests" / "fixtures" / "envio_lineal00_muestra.json"
 TOLERANCIA = 1e-5
 TOLERANCIA_ENVIO = 0.002         # criterio de T50. El CSV tiene doble redondeo a 3 decimales y en la red con
                                  # atención la GPU de Kaggle difiere de la CPU hasta 0.007 (RH) antes de promediar
@@ -139,7 +141,7 @@ def test_vars_invalido_da_error_claro(tmp_path, monkeypatch, mal):
 
 def test_carga_exactamente_los_miembros_del_manifiesto(tmp_path, monkeypatch):
     preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 5)
-    _, variante, modelos, _, _ = predict._cargar()
+    _, variante, modelos = predict._cargar()[:3]
     assert variante == "residuo_crudo_profundo" and len(modelos) == 5
 
 
@@ -216,6 +218,59 @@ def test_configuracion_incompleta_da_error_claro(tmp_path, monkeypatch):
         predict.predecir(entrada_tipica(1), [0])
 
 
+def agregar_lineal_00(tmp_path, est, peso=0.5):
+    """Añade al manifiesto temporal un modelo lineal de las 00 UTC con pesos y estadísticas sintéticos."""
+    rng = np.random.default_rng(1)
+    extra = {"lineal00_mu": np.full((17, 13, 4), 10.0, np.float32) + rng.normal(0, 1, (17, 13, 4)).astype(np.float32),
+             "lineal00_sd": np.array([20.0, 6.0, 3.0, 3.0], np.float32),
+             "lineal00_media": rng.normal(0, 1, (70, 35, 4)).astype(np.float32)}
+    np.savez(tmp_path / "estadisticas.npz", **est, **extra)
+    W = rng.normal(0, 0.05, (884, 2450, 4)).astype(np.float32)
+    ruta = tmp_path / "lineal00.pt"
+    torch.save({"W": torch.from_numpy(W)}, ruta)
+    campo = {"archivo": "lineal00.pt", "sha256": hashlib.sha256(ruta.read_bytes()).hexdigest(), "hora": 0, "peso": peso,
+             **{k: v.tolist() for k, v in predict.huellas_lineal_00(extra).items()}}
+    reescribir(lambda m: m.update(lineal_00=campo))
+    return {"mu": extra["lineal00_mu"], "sd": extra["lineal00_sd"], "media": extra["lineal00_media"], "W": W}
+
+
+def test_lineal_00_solo_cambia_las_00_utc_y_coincide_con_el_entrenamiento(tmp_path, monkeypatch):
+    st, _, est = preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 2)
+    Xw, h = entrada_tipica(5), np.array([0, 3, 0, 12, 23])
+    sin = predict.predecir(Xw, h, lote=2)                # mismo lote en las dos: se compara bit a bit
+    modelo = agregar_lineal_00(tmp_path, est)
+    con = predict.predecir(Xw, h, lote=2)                # las 00 UTC caen en lotes distintos
+    assert np.array_equal(con[h != 0], sin[h != 0])
+    esperado = 0.5 * sin[h == 0] + 0.5 * lineal_00utc.predecir_lineal(modelo, Xw[h == 0, -1], st)
+    assert np.abs(con[h == 0] - esperado).max() < 1e-3
+    assert np.abs(con[h == 0] - sin[h == 0]).max() > 1e-2
+
+
+@pytest.mark.parametrize("cambio", [{"peso": 0}, {"peso": 1.5}, {"peso": "0.5"}, {"sha256": "x"}, {"archivo": ""}])
+def test_lineal_00_invalido_da_error_claro(tmp_path, monkeypatch, cambio):
+    _, _, est = preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 1)
+    agregar_lineal_00(tmp_path, est)
+    reescribir(lambda m: m["lineal_00"].update(cambio))
+    with pytest.raises(predict.ModeloNoDisponible, match="lineal_00"):
+        predict.predecir(entrada_tipica(1), [0])
+
+
+def test_lineal_00_sin_sus_estadisticas_da_error_claro(tmp_path, monkeypatch):
+    _, _, est = preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 1)
+    agregar_lineal_00(tmp_path, est)
+    np.savez(tmp_path / "estadisticas.npz", **est)
+    with pytest.raises(predict.ModeloNoDisponible, match="les faltan: lineal00_mu"):
+        predict.predecir(entrada_tipica(1), [0])
+
+
+def test_lineal_00_con_otras_estadisticas_da_error_claro(tmp_path, monkeypatch):
+    _, _, est = preparar_modelo(tmp_path, monkeypatch, "residuo_crudo_profundo", 1)
+    agregar_lineal_00(tmp_path, est)
+    reescribir(lambda m: m["lineal_00"]["media_media"].__setitem__(1, m["lineal_00"]["media_media"][1] + 0.01))
+    with pytest.raises(predict.ModeloNoDisponible, match="en media_media"):
+        predict.predecir(entrada_tipica(1), [0])
+
+
 def faltan_archivos():
     faltan = [n for n in ("train.npz", "test.npz", "static.npz") if not (DATA / n).exists()]
     if not predict.RUTA_MANIFIESTO.exists():
@@ -229,12 +284,13 @@ def test_predecir_reproduce_la_muestra_del_envio(tmp_path, monkeypatch):
     from ventanas import armar_ventanas
 
     m = predict.leer_manifiesto()
-    assert m["envio"]["publico"] == 0.50794
+    assert m["envio"]["publico"] == 0.50890
     # La carpeta temporal hace de models/: el manifiesto real sin cambios, copia de los 65 pesos y
     # estadísticas generadas con --ensamble (su clim también se comprueba, con clim_media)
     assert len(m["normalizacion"].get("clim_media", [])) == 4
     shutil.copytree(RAIZ / "models" / "ensamble", tmp_path / "ensamble")
     shutil.copy(predict.RUTA_MANIFIESTO, tmp_path / "modelo.json")
+    shutil.copy(RAIZ / "models" / m["lineal_00"]["archivo"], tmp_path)
     generador.generar_ensamble(ruta_salida=tmp_path / m["estadisticas"])
     monkeypatch.setattr(predict, "RUTA_MODELOS", tmp_path)
     monkeypatch.setattr(predict, "RUTA_MANIFIESTO", tmp_path / "modelo.json")
